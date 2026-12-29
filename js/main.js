@@ -33,6 +33,40 @@ const settingRain = document.getElementById("setting-rain");
 const settingLightning = document.getElementById("setting-lightning");
 const settingVolume = document.getElementById("setting-volume");
 const settingMute = document.getElementById("setting-mute");
+const resetProgressBtn = document.getElementById("reset-progress-btn");
+
+const STORAGE_KEY = "g0639_storm_navigation_save";
+
+function loadSaveData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (_) {
+    // Ignore storage parse errors
+  }
+  return {
+    unlockedLevel: 1,
+    completedLevels: [],
+    bestScore: 0,
+    settings: {
+      stormIntensity: "normal",
+      showRain: true,
+      showLightning: true,
+      volume: 70,
+      muted: false,
+    },
+  };
+}
+
+function writeSaveData(data) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  } catch (_) {
+    // Ignore storage quota errors
+  }
+}
+
+let saveData = loadSaveData();
 
 const levelEl = document.getElementById("level-value");
 const scoreEl = document.getElementById("score-value");
@@ -66,14 +100,34 @@ function formatTimer(seconds) {
 }
 
 function applySettings() {
-  if (!game) return;
-  sound.setVolume(Number(settingVolume.value) / 100);
-  sound.setMuted(settingMute.checked);
-  game.setSettings({
+  const settings = {
     stormIntensity: settingStorm.value,
     showRain: settingRain.checked,
     showLightning: settingLightning.checked,
-  });
+    volume: Number(settingVolume.value),
+    muted: settingMute.checked,
+  };
+  saveData.settings = settings;
+  writeSaveData(saveData);
+
+  sound.setVolume(settings.volume / 100);
+  sound.setMuted(settings.muted);
+  if (game) {
+    game.setSettings({
+      stormIntensity: settings.stormIntensity,
+      showRain: settings.showRain,
+      showLightning: settings.showLightning,
+    });
+  }
+}
+
+function restoreSettingsUI() {
+  const s = saveData.settings || {};
+  settingStorm.value = s.stormIntensity || "normal";
+  settingRain.checked = s.showRain !== false;
+  settingLightning.checked = s.showLightning !== false;
+  settingVolume.value = s.volume !== undefined ? s.volume : 70;
+  settingMute.checked = Boolean(s.muted);
 }
 
 async function init() {
@@ -103,9 +157,12 @@ async function init() {
             : "linear-gradient(90deg, #f43f5e, #fb7185)";
     },
     onLevelComplete({ level, score, elapsedTime, hull }) {
-      const prevUnlocked = Number(localStorage.getItem("g0639_unlocked_level") || 1);
-      const nextUnlocked = Math.min(4, Math.max(prevUnlocked, level + 1));
-      localStorage.setItem("g0639_unlocked_level", String(nextUnlocked));
+      saveData.unlockedLevel = Math.min(4, Math.max(saveData.unlockedLevel || 1, level + 1));
+      if (!saveData.completedLevels.includes(level)) {
+        saveData.completedLevels.push(level);
+      }
+      saveData.bestScore = Math.max(saveData.bestScore || 0, score);
+      writeSaveData(saveData);
 
       if (level >= 4) {
         levelCompleteTitleEl.textContent = "MISSION COMPLETE";
@@ -122,6 +179,8 @@ async function init() {
       showOnlyScreen(levelCompleteScreen);
     },
     onGameOver(score, distance) {
+      saveData.bestScore = Math.max(saveData.bestScore || 0, score);
+      writeSaveData(saveData);
       finalScoreEl.textContent = score;
       finalDistanceEl.textContent = `${distance} nm`;
       hud.classList.add("hidden");
@@ -129,6 +188,7 @@ async function init() {
     },
   });
 
+  restoreSettingsUI();
   applySettings();
   game.startMenuBackground();
 
@@ -154,6 +214,15 @@ async function init() {
   settingLightning.addEventListener("change", applySettings);
   settingVolume.addEventListener("input", applySettings);
   settingMute.addEventListener("change", applySettings);
+
+  resetProgressBtn.addEventListener("click", () => {
+    if (window.confirm("Reset all unlocked levels, completed levels, and best scores?")) {
+      saveData.unlockedLevel = 1;
+      saveData.completedLevels = [];
+      saveData.bestScore = 0;
+      writeSaveData(saveData);
+    }
+  });
 
   exitBtn.addEventListener("click", () => {
     window.close();
