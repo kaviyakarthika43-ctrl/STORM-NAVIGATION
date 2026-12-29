@@ -241,6 +241,44 @@ export class StormNavigationGame {
     });
   }
 
+  startNextLevel() {
+    this.level += 1;
+    this.score += 250;
+    this.hazards = [];
+    this.beacons = [];
+    this.particles = [];
+    this.blockedLanes = [];
+    this.inShelterZone = false;
+    this.shelterTimer = 0;
+    this.ship.x = this.width * 0.5;
+    this.ship.y = this.height * 0.72;
+    this.ship.vx = 0;
+    this.ship.vy = 0;
+    this.ship.angle = 0;
+    this.ship.angularVel = 0;
+    this.state = "running";
+    this.lastTime = performance.now();
+    this.emitHudUpdate();
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+    }
+    this.rafId = requestAnimationFrame((t) => this.loop(t));
+  }
+
+  completeLevel() {
+    this.state = "level_complete";
+    this.clearInputs();
+    this.stop();
+    if (this.ui.onLevelComplete) {
+      this.ui.onLevelComplete({
+        level: this.level,
+        score: Math.floor(this.score),
+        elapsedTime: this.elapsedTime,
+        hull: Math.max(0, Math.round(this.hull)),
+      });
+    }
+  }
+
   start() {
     this.resetState();
     this.state = "running";
@@ -341,6 +379,10 @@ export class StormNavigationGame {
 
     this.updateShip(dt);
     this.inShelterZone = this.isInsideShelterZone();
+    if (this.level === 1 && this.inShelterZone) {
+      this.completeLevel();
+      return;
+    }
     this.updateSpawners(dt);
     this.updateEntities(dt);
     this.updateParticles(dt);

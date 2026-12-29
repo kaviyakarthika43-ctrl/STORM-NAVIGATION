@@ -8,6 +8,7 @@ const tutorialScreen = document.getElementById("tutorial-screen");
 const settingsScreen = document.getElementById("settings-screen");
 const exitScreen = document.getElementById("exit-screen");
 const pauseScreen = document.getElementById("pause-screen");
+const levelCompleteScreen = document.getElementById("level-complete-screen");
 const gameoverScreen = document.getElementById("gameover-screen");
 
 const playBtn = document.getElementById("play-btn");
@@ -21,6 +22,8 @@ const exitReturnBtn = document.getElementById("exit-return-btn");
 const pauseBtn = document.getElementById("pause-btn");
 const resumeBtn = document.getElementById("resume-btn");
 const pauseMenuBtn = document.getElementById("pause-menu-btn");
+const nextLevelBtn = document.getElementById("next-level-btn");
+const levelMenuBtn = document.getElementById("level-menu-btn");
 const restartBtn = document.getElementById("restart-btn");
 const gameoverMenuBtn = document.getElementById("gameover-menu-btn");
 
@@ -34,13 +37,16 @@ const timerEl = document.getElementById("timer-value");
 const weatherEl = document.getElementById("weather-value");
 const shelterEl = document.getElementById("shelter-value");
 const hullBarEl = document.getElementById("hull-bar");
+const lcScoreEl = document.getElementById("lc-score");
+const lcTimeEl = document.getElementById("lc-time");
+const lcHullEl = document.getElementById("lc-hull");
 const finalScoreEl = document.getElementById("final-score");
 const finalDistanceEl = document.getElementById("final-distance");
 
 let game = null;
 
 function showOnlyScreen(screen) {
-  [startScreen, tutorialScreen, settingsScreen, exitScreen, pauseScreen, gameoverScreen].forEach((el) => {
+  [startScreen, tutorialScreen, settingsScreen, exitScreen, pauseScreen, levelCompleteScreen, gameoverScreen].forEach((el) => {
     el.classList.add("hidden");
   });
   if (screen) {
@@ -88,6 +94,13 @@ async function init() {
             ? "linear-gradient(90deg, #f59e0b, #fbbf24)"
             : "linear-gradient(90deg, #f43f5e, #fb7185)";
     },
+    onLevelComplete({ score, elapsedTime, hull }) {
+      lcScoreEl.textContent = score;
+      lcTimeEl.textContent = formatTimer(elapsedTime);
+      lcHullEl.textContent = `${hull}%`;
+      hud.classList.add("hidden");
+      showOnlyScreen(levelCompleteScreen);
+    },
     onGameOver(score, distance) {
       finalScoreEl.textContent = score;
       finalDistanceEl.textContent = `${distance} nm`;
@@ -129,6 +142,18 @@ async function init() {
   pauseBtn.addEventListener("click", pauseGame);
   resumeBtn.addEventListener("click", resumeGame);
   pauseMenuBtn.addEventListener("click", () => {
+    hud.classList.add("hidden");
+    showOnlyScreen(startScreen);
+    game.returnToMenu();
+  });
+
+  nextLevelBtn.addEventListener("click", () => {
+    showOnlyScreen(null);
+    hud.classList.remove("hidden");
+    game.startNextLevel();
+  });
+
+  levelMenuBtn.addEventListener("click", () => {
     hud.classList.add("hidden");
     showOnlyScreen(startScreen);
     game.returnToMenu();
