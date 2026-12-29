@@ -45,6 +45,7 @@ export class StormNavigationGame {
     this.level = 1;
     this.elapsedTime = 0;
     this.shelterTimer = 0;
+    this.levelBannerTimer = 4.5;
     this.windAngle = Math.PI * 0.25;
     this.windSpeed = 14;
     this.stormTime = 0;
@@ -63,11 +64,20 @@ export class StormNavigationGame {
     };
 
     this.hazards = [];
-    this.beacons = [];
+    this.beacons = [
+      {
+        x: (this.width || 800) * 0.5,
+        y: (this.height || 600) * 0.28,
+        radius: 20,
+        speed: 65,
+        pulse: 0,
+        isHarborShelter: true,
+      },
+    ];
     this.particles = [];
     this.rain = this.createRain(110);
-    this.spawnTimer = 0;
-    this.beaconTimer = 1.5;
+    this.spawnTimer = 1.8;
+    this.beaconTimer = 3.2;
   }
 
   createRain(count) {
@@ -238,6 +248,9 @@ export class StormNavigationGame {
   update(dt) {
     this.stormTime += dt;
     this.elapsedTime += dt;
+    if (this.levelBannerTimer > 0) {
+      this.levelBannerTimer = Math.max(0, this.levelBannerTimer - dt);
+    }
     if (this.shelterTimer > 0) {
       this.shelterTimer = Math.max(0, this.shelterTimer - dt);
     }
@@ -362,16 +375,17 @@ export class StormNavigationGame {
   updateSpawners(dt) {
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0) {
-      const difficulty = Math.min(1.6, 1 + this.distance * 0.015);
-      this.spawnTimer = Math.max(0.45, 1.35 / difficulty);
+      const isTraining = this.level === 1;
+      const difficulty = isTraining ? 0.65 : Math.min(1.6, 1 + this.distance * 0.015);
+      this.spawnTimer = isTraining ? 2.1 : Math.max(0.45, 1.35 / difficulty);
 
-      const isWhirlpool = Math.random() < 0.3;
+      const isWhirlpool = !isTraining && Math.random() < 0.3;
       this.hazards.push({
         type: isWhirlpool ? "whirlpool" : "reef",
-        x: 36 + Math.random() * (this.width - 72),
+        x: 48 + Math.random() * (this.width - 96),
         y: -40,
         radius: isWhirlpool ? 28 : 22,
-        speed: (130 + Math.random() * 70) * difficulty,
+        speed: (120 + Math.random() * 60) * difficulty,
         rot: Math.random() * Math.PI * 2,
       });
     }
@@ -514,13 +528,24 @@ export class StormNavigationGame {
       ctx.stroke();
     }
 
-    // Beacons
+    // Beacons (Shelter)
     for (const b of this.beacons) {
       ctx.save();
       ctx.translate(b.x, b.y);
       const scale = 1 + Math.sin(b.pulse) * 0.1;
       ctx.scale(scale, scale);
       ctx.drawImage(this.sprites.beacon, -24, -24);
+      if (b.isHarborShelter) {
+        ctx.strokeStyle = "rgba(52, 211, 153, 0.55)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 30, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = "#d1fae5";
+        ctx.font = "bold 11px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("SHELTER", 0, -34);
+      }
       ctx.restore();
     }
 
@@ -567,6 +592,28 @@ export class StormNavigationGame {
     if (this.lightningAlpha > 0) {
       ctx.fillStyle = `rgba(224, 242, 254, ${this.lightningAlpha})`;
       ctx.fillRect(0, 0, this.width, this.height);
+    }
+
+    // Level 1 Safe Harbor training banner
+    if (this.state === "running" && this.level === 1 && this.levelBannerTimer > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, this.levelBannerTimer);
+      ctx.fillStyle = "rgba(8, 20, 38, 0.78)";
+      const bw = Math.min(460, this.width - 32);
+      const bx = (this.width - bw) / 2;
+      const by = this.height * 0.16;
+      ctx.fillRect(bx, by, bw, 56);
+      ctx.strokeStyle = "rgba(52, 211, 153, 0.6)";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(bx, by, bw, 56);
+      ctx.fillStyle = "#34d399";
+      ctx.font = "bold 13px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("LEVEL 1 : SAFE HARBOR", this.width / 2, by + 22);
+      ctx.fillStyle = "#e6f1ff";
+      ctx.font = "12px Segoe UI, sans-serif";
+      ctx.fillText("Steer to the glowing SHELTER beacon and avoid reefs.", this.width / 2, by + 41);
+      ctx.restore();
     }
   }
 
