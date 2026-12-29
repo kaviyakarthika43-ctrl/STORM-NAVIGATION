@@ -49,6 +49,7 @@ export class StormNavigationGame {
     this.weatherState = "calm"; // calm | rain | wind
     this.weatherTimer = 10;
     this.weatherWarning = null; // { nextState, timer }
+    this.blockedLanes = []; // indices of blocked lanes (0, 1, 2)
     this.windAngle = Math.PI * 0.25;
     this.windSpeed = 7;
     this.stormTime = 0;
@@ -169,6 +170,7 @@ export class StormNavigationGame {
         this.weatherState = this.weatherWarning.nextState;
         this.weatherWarning = null;
         this.weatherTimer = 11 + Math.random() * 5;
+        this.updateRoutesForWeather();
         if (this.weatherState === "wind") {
           this.windAngle = (Math.random() < 0.5 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.6;
         }
@@ -185,6 +187,26 @@ export class StormNavigationGame {
     }
   }
 
+  updateRoutesForWeather() {
+    const lanes = [0, 1, 2];
+    if (this.weatherState === "calm") {
+      this.blockedLanes = [];
+      return;
+    }
+    // Always keep at least one safe lane open
+    const safeLane = lanes[Math.floor(Math.random() * lanes.length)];
+    const otherLanes = lanes.filter((l) => l !== safeLane);
+    if (this.weatherState === "rain") {
+      this.blockedLanes = [otherLanes[Math.floor(Math.random() * otherLanes.length)]];
+    } else {
+      // Strong wind blocks 2 lanes, leaving 1 guaranteed safe route
+      this.blockedLanes = otherLanes;
+    }
+  }
+
+  getSafeLanes() {
+    return [0, 1, 2].filter((l) => !this.blockedLanes.includes(l));
+  }
   getShelterStatus() {
     if (this.shelterTimer > 0) return "Sheltered";
     const nearBeacon = this.beacons.some(
@@ -409,9 +431,16 @@ export class StormNavigationGame {
       this.spawnTimer = isTraining ? 2.1 : Math.max(0.45, 1.35 / difficulty);
 
       const isWhirlpool = !isTraining && Math.random() < 0.3;
+      const laneW = this.width / 3;
+      const targetLane =
+        this.blockedLanes.length > 0 && Math.random() < 0.75
+          ? this.blockedLanes[Math.floor(Math.random() * this.blockedLanes.length)]
+          : Math.floor(Math.random() * 3);
+      const x = targetLane * laneW + 32 + Math.random() * Math.max(20, laneW - 64);
+
       this.hazards.push({
         type: isWhirlpool ? "whirlpool" : "reef",
-        x: 48 + Math.random() * (this.width - 96),
+        x,
         y: -40,
         radius: isWhirlpool ? 28 : 22,
         speed: (120 + Math.random() * 60) * difficulty,
@@ -422,8 +451,12 @@ export class StormNavigationGame {
     this.beaconTimer -= dt;
     if (this.beaconTimer <= 0) {
       this.beaconTimer = 2.6 + Math.random() * 2.2;
+      const safeLanes = this.getSafeLanes();
+      const lane = safeLanes[Math.floor(Math.random() * safeLanes.length)];
+      const laneW = this.width / 3;
+      const bx = lane * laneW + laneW * 0.5;
       this.beacons.push({
-        x: 36 + Math.random() * (this.width - 72),
+        x: bx,
         y: -30,
         radius: 16,
         speed: 145,
@@ -555,6 +588,39 @@ export class StormNavigationGame {
         else ctx.lineTo(x, wy);
       }
       ctx.stroke();
+    }
+
+    // Safe and blocked route lanes
+    if (this.state === "running" && this.blockedLanes.length > 0) {
+      const laneW = this.width / 3;
+      for (let lane = 0; lane < 3; lane++) {
+        const lx = lane * laneW;
+        const isBlocked = this.blockedLanes.includes(lane);
+        ctx.save();
+        ctx.fillStyle = isBlocked
+          ? "rgba(244, 63, 94, 0.09)"
+          : "rgba(52, 211, 153, 0.06)";
+        ctx.fillRect(lx, 0, laneW, this.height);
+
+        ctx.strokeStyle = isBlocked
+          ? "rgba(244, 63, 94, 0.35)"
+          : "rgba(52, 211, 153, 0.3)";
+        ctx.setLineDash([8, 8]);
+        ctx.lineWidth = 1.5;
+        if (lane > 0) {
+          ctx.beginPath();
+          ctx.moveTo(lx, 0);
+          ctx.lineTo(lx, this.height);
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = isBlocked ? "#fb7185" : "#34d399";
+        ctx.font = "bold 11px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(isBlocked ? "BLOCKED" : "SAFE ROUTE", lx + laneW / 2, this.height - 16);
+        ctx.restore();
+      }
     }
 
     // Beacons (Shelter)
