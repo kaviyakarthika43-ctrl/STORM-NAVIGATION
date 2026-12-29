@@ -34,6 +34,7 @@
           <span class="hud-label">WIND</span>
           <span id="wind-value" class="hud-value">12 kt</span>
         </div>
+        <button id="pause-btn" class="btn-hud" aria-label="Pause Game" title="Pause (P / Esc)">&#10074;&#10074;</button>
       </div>
     </div>
 
@@ -120,6 +121,19 @@
         <h2>VOYAGE PAUSED</h2>
         <p class="subtitle">Your vessel is anchored safely in port. You may close this tab or return to the deck.</p>
         <button id="exit-return-btn" class="btn-primary">RETURN TO MENU</button>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pause-screen" class="overlay hidden">
+      <div class="panel">
+        <div class="badge">HELM LOCKED</div>
+        <h2>GAME PAUSED</h2>
+        <p class="subtitle">The storm awaits. Resume your course or return to port.</p>
+        <div class="menu-actions">
+          <button id="resume-btn" class="btn-primary">RESUME</button>
+          <button id="pause-menu-btn" class="btn-secondary">MAIN MENU</button>
+        </div>
       </div>
     </div>
 

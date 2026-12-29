@@ -54,6 +54,7 @@ export class StormNavigationGame {
       vx: 0,
       vy: 0,
       angle: 0,
+      angularVel: 0,
       radius: 16,
       invulnTimer: 0,
     };
@@ -92,7 +93,33 @@ export class StormNavigationGame {
     if (this.state === "idle") {
       this.ship.x = this.width * 0.5;
       this.ship.y = this.height * 0.72;
+    } else {
+      const pad = 24;
+      this.ship.x = Math.max(pad, Math.min(this.width - pad, this.ship.x));
+      this.ship.y = Math.max(pad + 40, Math.min(this.height - pad, this.ship.y));
     }
+  }
+
+  clearInputs() {
+    this.input.up = false;
+    this.input.down = false;
+    this.input.left = false;
+    this.input.right = false;
+    this.input.pointerActive = false;
+  }
+
+  pause() {
+    if (this.state !== "running") return;
+    this.state = "paused";
+    this.clearInputs();
+    this.stop();
+  }
+
+  resume() {
+    if (this.state !== "paused") return;
+    this.state = "running";
+    this.lastTime = performance.now();
+    this.rafId = requestAnimationFrame((t) => this.loop(t));
   }
 
   setSettings(newSettings) {
@@ -226,11 +253,15 @@ export class StormNavigationGame {
       ship.invulnTimer = Math.max(0, ship.invulnTimer - dt);
     }
 
-    const turnRate = 3.1;
-    const thrust = 340;
+    const turnAccel = 14;
+    const maxTurnRate = 3.2;
+    const thrust = 360;
 
-    if (this.input.left) ship.angle -= turnRate * dt;
-    if (this.input.right) ship.angle += turnRate * dt;
+    if (this.input.left) ship.angularVel -= turnAccel * dt;
+    if (this.input.right) ship.angularVel += turnAccel * dt;
+    ship.angularVel *= Math.pow(0.08, dt);
+    ship.angularVel = Math.max(-maxTurnRate, Math.min(maxTurnRate, ship.angularVel));
+    ship.angle += ship.angularVel * dt;
 
     if (this.input.pointerActive) {
       const dx = this.input.pointerX - ship.x;
@@ -240,7 +271,7 @@ export class StormNavigationGame {
         let diff = targetAngle - ship.angle;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        ship.angle += Math.max(-turnRate * dt, Math.min(turnRate * dt, diff * 4 * dt * 10));
+        ship.angle += Math.max(-maxTurnRate * dt, Math.min(maxTurnRate * dt, diff * 5 * dt));
         ship.vx += Math.sin(ship.angle) * thrust * 0.85 * dt;
         ship.vy -= Math.cos(ship.angle) * thrust * 0.85 * dt;
       }

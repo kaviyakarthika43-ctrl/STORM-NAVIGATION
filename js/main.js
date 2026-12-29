@@ -7,6 +7,7 @@ const startScreen = document.getElementById("start-screen");
 const tutorialScreen = document.getElementById("tutorial-screen");
 const settingsScreen = document.getElementById("settings-screen");
 const exitScreen = document.getElementById("exit-screen");
+const pauseScreen = document.getElementById("pause-screen");
 const gameoverScreen = document.getElementById("gameover-screen");
 
 const playBtn = document.getElementById("play-btn");
@@ -17,6 +18,9 @@ const exitBtn = document.getElementById("exit-btn");
 const tutorialBackBtn = document.getElementById("tutorial-back-btn");
 const settingsBackBtn = document.getElementById("settings-back-btn");
 const exitReturnBtn = document.getElementById("exit-return-btn");
+const pauseBtn = document.getElementById("pause-btn");
+const resumeBtn = document.getElementById("resume-btn");
+const pauseMenuBtn = document.getElementById("pause-menu-btn");
 const restartBtn = document.getElementById("restart-btn");
 const gameoverMenuBtn = document.getElementById("gameover-menu-btn");
 
@@ -34,7 +38,7 @@ const finalDistanceEl = document.getElementById("final-distance");
 let game = null;
 
 function showOnlyScreen(screen) {
-  [startScreen, tutorialScreen, settingsScreen, exitScreen, gameoverScreen].forEach((el) => {
+  [startScreen, tutorialScreen, settingsScreen, exitScreen, pauseScreen, gameoverScreen].forEach((el) => {
     el.classList.add("hidden");
   });
   if (screen) {
@@ -106,6 +110,14 @@ async function init() {
   });
   exitReturnBtn.addEventListener("click", () => showOnlyScreen(startScreen));
 
+  pauseBtn.addEventListener("click", pauseGame);
+  resumeBtn.addEventListener("click", resumeGame);
+  pauseMenuBtn.addEventListener("click", () => {
+    hud.classList.add("hidden");
+    showOnlyScreen(startScreen);
+    game.returnToMenu();
+  });
+
   gameoverMenuBtn.addEventListener("click", () => {
     hud.classList.add("hidden");
     showOnlyScreen(startScreen);
@@ -119,6 +131,18 @@ async function init() {
   if (params.get("autostart") === "1") {
     startGame();
   }
+}
+
+function pauseGame() {
+  if (!game || game.state !== "running") return;
+  game.pause();
+  showOnlyScreen(pauseScreen);
+}
+
+function resumeGame() {
+  if (!game || game.state !== "paused") return;
+  showOnlyScreen(null);
+  game.resume();
 }
 
 function startGame() {
@@ -140,8 +164,19 @@ function setupControls() {
   };
 
   window.addEventListener("keydown", (e) => {
+    if (e.code === "Escape" || e.code === "KeyP") {
+      if (game && game.state === "running") {
+        pauseGame();
+        return;
+      }
+      if (game && game.state === "paused") {
+        resumeGame();
+        return;
+      }
+    }
     const action = keyMap[e.code];
     if (action && game) {
+      if (e.code.startsWith("Arrow")) e.preventDefault();
       game.input[action] = true;
     }
   });
@@ -150,6 +185,16 @@ function setupControls() {
     const action = keyMap[e.code];
     if (action && game) {
       game.input[action] = false;
+    }
+  });
+
+  window.addEventListener("blur", () => {
+    if (game) game.clearInputs();
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && game) {
+      game.clearInputs();
     }
   });
 
