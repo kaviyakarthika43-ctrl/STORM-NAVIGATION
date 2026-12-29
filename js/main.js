@@ -96,6 +96,10 @@ async function init() {
             : "linear-gradient(90deg, #f43f5e, #fb7185)";
     },
     onLevelComplete({ level, score, elapsedTime, hull }) {
+      const prevUnlocked = Number(localStorage.getItem("g0639_unlocked_level") || 1);
+      const nextUnlocked = Math.min(4, Math.max(prevUnlocked, level + 1));
+      localStorage.setItem("g0639_unlocked_level", String(nextUnlocked));
+
       if (level >= 4) {
         levelCompleteTitleEl.textContent = "MISSION COMPLETE";
         nextLevelBtn.textContent = "PLAY AGAIN";
