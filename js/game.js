@@ -55,6 +55,7 @@ export class StormNavigationGame {
       y: (this.height || 600) * 0.35,
       radius: 56,
     };
+    this.shelterZones = [this.shelterZone];
     this.inShelterZone = false;
     this.windAngle = Math.PI * 0.25;
     this.windSpeed = 7;
@@ -214,12 +215,11 @@ export class StormNavigationGame {
     return [0, 1, 2].filter((l) => !this.blockedLanes.includes(l));
   }
   isInsideShelterZone() {
-    if (!this.shelterZone) return false;
-    const dist = Math.hypot(
-      this.ship.x - this.shelterZone.x,
-      this.ship.y - this.shelterZone.y
-    );
-    return dist <= this.shelterZone.radius;
+    const zones = this.shelterZones && this.shelterZones.length ? this.shelterZones : [this.shelterZone];
+    return zones.some((sz) => {
+      if (!sz) return false;
+      return Math.hypot(this.ship.x - sz.x, this.ship.y - sz.y) <= sz.radius;
+    });
   }
 
   getShelterStatus() {
@@ -250,6 +250,16 @@ export class StormNavigationGame {
     this.blockedLanes = [];
     this.inShelterZone = false;
     this.shelterTimer = 0;
+    this.levelBannerTimer = 4.5;
+    if (this.level === 2) {
+      this.shelterZones = [
+        { x: this.width * 0.22, y: this.height * 0.25, radius: 46, label: "WEST COVE" },
+        { x: this.width * 0.78, y: this.height * 0.32, radius: 46, label: "EAST INLET" },
+        { x: this.width * 0.5, y: this.height * 0.18, radius: 48, label: "NORTH HARBOR" },
+      ];
+    } else {
+      this.shelterZones = [this.shelterZone];
+    }
     this.ship.x = this.width * 0.5;
     this.ship.y = this.height * 0.72;
     this.ship.vx = 0;
@@ -650,6 +660,11 @@ export class StormNavigationGame {
       ctx.stroke();
     }
 
+    // Level 2 Coastal Scenery
+    if (this.state === "running" && this.level >= 2) {
+      this.renderCoastalScenery(ctx);
+    }
+
     // Safe and blocked route lanes
     if (this.state === "running" && this.blockedLanes.length > 0) {
       const laneW = this.width / 3;
@@ -683,35 +698,39 @@ export class StormNavigationGame {
       }
     }
 
-    // Shelter Zone (protects player during dangerous weather)
-    if (this.state === "running" && this.shelterZone) {
-      const sz = this.shelterZone;
-      ctx.save();
-      ctx.translate(sz.x, sz.y);
-      ctx.fillStyle = this.inShelterZone
-        ? "rgba(52, 211, 153, 0.22)"
-        : "rgba(52, 211, 153, 0.1)";
-      ctx.beginPath();
-      ctx.arc(0, 0, sz.radius, 0, Math.PI * 2);
-      ctx.fill();
+    // Shelter Zones (protects player during dangerous weather)
+    const zones = this.shelterZones && this.shelterZones.length ? this.shelterZones : [this.shelterZone];
+    if (this.state === "running") {
+      for (const sz of zones) {
+        if (!sz) continue;
+        const shipInThis = Math.hypot(this.ship.x - sz.x, this.ship.y - sz.y) <= sz.radius;
+        ctx.save();
+        ctx.translate(sz.x, sz.y);
+        ctx.fillStyle = shipInThis
+          ? "rgba(52, 211, 153, 0.22)"
+          : "rgba(52, 211, 153, 0.1)";
+        ctx.beginPath();
+        ctx.arc(0, 0, sz.radius, 0, Math.PI * 2);
+        ctx.fill();
 
-      ctx.strokeStyle = this.inShelterZone ? "#34d399" : "rgba(52, 211, 153, 0.55)";
-      ctx.lineWidth = this.inShelterZone ? 3 : 2;
-      ctx.setLineDash([6, 6]);
-      ctx.beginPath();
-      ctx.arc(0, 0, sz.radius, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
+        ctx.strokeStyle = shipInThis ? "#34d399" : "rgba(52, 211, 153, 0.55)";
+        ctx.lineWidth = shipInThis ? 3 : 2;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.arc(0, 0, sz.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
 
-      ctx.fillStyle = "#d1fae5";
-      ctx.font = "bold 11px Segoe UI, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(
-        this.inShelterZone ? "SAFE — PROTECTED" : "SHELTER ZONE",
-        0,
-        -sz.radius - 8
-      );
-      ctx.restore();
+        ctx.fillStyle = "#d1fae5";
+        ctx.font = "bold 11px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(
+          shipInThis ? "SAFE — PROTECTED" : sz.label || "SHELTER ZONE",
+          0,
+          -sz.radius - 8
+        );
+        ctx.restore();
+      }
     }
 
     // Beacons (Shelter)
@@ -783,8 +802,8 @@ export class StormNavigationGame {
       ctx.fillRect(0, 0, this.width, this.height);
     }
 
-    // Level 1 Safe Harbor training banner
-    if (this.state === "running" && this.level === 1 && this.levelBannerTimer > 0) {
+    // Level 1 & Level 2 training/intro banner
+    if (this.state === "running" && this.levelBannerTimer > 0) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, this.levelBannerTimer);
       ctx.fillStyle = "rgba(8, 20, 38, 0.78)";
@@ -792,16 +811,26 @@ export class StormNavigationGame {
       const bx = (this.width - bw) / 2;
       const by = this.height * 0.16;
       ctx.fillRect(bx, by, bw, 56);
-      ctx.strokeStyle = "rgba(52, 211, 153, 0.6)";
+      ctx.strokeStyle = this.level === 2 ? "rgba(56, 189, 248, 0.6)" : "rgba(52, 211, 153, 0.6)";
       ctx.lineWidth = 1.5;
       ctx.strokeRect(bx, by, bw, 56);
-      ctx.fillStyle = "#34d399";
+      ctx.fillStyle = this.level === 2 ? "#38bdf8" : "#34d399";
       ctx.font = "bold 13px Segoe UI, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText("LEVEL 1 : SAFE HARBOR", this.width / 2, by + 22);
+      ctx.fillText(
+        this.level === 2 ? "LEVEL 2 : WINDY COAST" : "LEVEL 1 : SAFE HARBOR",
+        this.width / 2,
+        by + 22
+      );
       ctx.fillStyle = "#e6f1ff";
       ctx.font = "12px Segoe UI, sans-serif";
-      ctx.fillText("Steer to the glowing SHELTER beacon and avoid reefs.", this.width / 2, by + 41);
+      ctx.fillText(
+        this.level === 2
+          ? "Navigate the rocky coast, dodge whirlpools & use coastal shelters."
+          : "Steer to the glowing SHELTER beacon and avoid reefs.",
+        this.width / 2,
+        by + 41
+      );
       ctx.restore();
     }
 
@@ -899,6 +928,46 @@ export class StormNavigationGame {
     ctx.quadraticCurveTo(6, 5 + flutter * 0.5, 11, 8 + flutter);
     ctx.stroke();
 
+    ctx.restore();
+  }
+
+  renderCoastalScenery(ctx) {
+    ctx.save();
+    // Left & right rocky coastal cliffs
+    ctx.fillStyle = "#1e293b";
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 2;
+
+    // Left headland
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(26, 0);
+    ctx.lineTo(18, this.height * 0.35);
+    ctx.lineTo(30, this.height * 0.7);
+    ctx.lineTo(16, this.height);
+    ctx.lineTo(0, this.height);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Right headland
+    ctx.beginPath();
+    ctx.moveTo(this.width, 0);
+    ctx.lineTo(this.width - 26, 0);
+    ctx.lineTo(this.width - 16, this.height * 0.4);
+    ctx.lineTo(this.width - 28, this.height * 0.75);
+    ctx.lineTo(this.width - 14, this.height);
+    ctx.lineTo(this.width, this.height);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Coastal lighthouse beacon on left cliff
+    const pulse = 0.5 + Math.sin(this.stormTime * 4) * 0.5;
+    ctx.fillStyle = `rgba(251, 191, 36, ${0.4 + pulse * 0.5})`;
+    ctx.beginPath();
+    ctx.arc(16, this.height * 0.35, 5, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
