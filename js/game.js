@@ -355,11 +355,16 @@ export class StormNavigationGame {
         { x: this.width * 0.78, y: this.height * 0.32, radius: 46, label: "EAST INLET" },
         { x: this.width * 0.5, y: this.height * 0.16, radius: 48, label: "NORTH HARBOR (TARGET)", isDesignated: true },
       ];
-    } else if (this.level >= 3) {
+    } else if (this.level === 3) {
       this.shelterCountdown = 50;
       this.shelterZones = [
         { x: this.width * 0.28, y: this.height * 0.42, radius: 44, label: "RIVER OUTPOST" },
         { x: this.width * 0.5, y: this.height * 0.14, radius: 48, label: "INLAND REFUGE (TARGET)", isDesignated: true },
+      ];
+    } else if (this.level >= 4) {
+      this.shelterCountdown = 55;
+      this.shelterZones = [
+        { x: this.width * 0.5, y: this.height * 0.24, radius: 52, label: "CENTRAL SHELTER (TARGET)", isDesignated: true },
       ];
     } else {
       this.shelterZones = [this.shelterZone];
@@ -845,11 +850,13 @@ export class StormNavigationGame {
       ctx.stroke();
     }
 
-    // Level 2 Coastal Scenery & Level 3 Mountain Pass Scenery
+    // Level 2 Coastal, Level 3 Mountain Pass, Level 4 Research Station Scenery
     if (this.state === "running" && this.level === 2) {
       this.renderCoastalScenery(ctx);
-    } else if (this.state === "running" && this.level >= 3) {
+    } else if (this.state === "running" && this.level === 3) {
       this.renderMountainPassScenery(ctx);
+    } else if (this.state === "running" && this.level >= 4) {
+      this.renderResearchStationScenery(ctx);
     }
 
     // Pre-closure lane warning highlight (predictable & fair)
@@ -1095,22 +1102,26 @@ export class StormNavigationGame {
       ctx.font = "bold 13px Segoe UI, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(
-        this.level >= 3
-          ? `LEVEL ${this.level} : MOUNTAIN PASS`
-          : this.level === 2
-            ? "LEVEL 2 : WINDY COAST"
-            : "LEVEL 1 : SAFE HARBOR",
+        this.level >= 4
+          ? "LEVEL 4 : STORM RESEARCH STATION"
+          : this.level === 3
+            ? "LEVEL 3 : MOUNTAIN PASS"
+            : this.level === 2
+              ? "LEVEL 2 : WINDY COAST"
+              : "LEVEL 1 : SAFE HARBOR",
         this.width / 2,
         by + 22
       );
       ctx.fillStyle = "#e6f1ff";
       ctx.font = "12px Segoe UI, sans-serif";
       ctx.fillText(
-        this.level >= 3
-          ? "Leave the coast behind. Navigate the winding gorge to INLAND REFUGE."
-          : this.level === 2
-            ? "Navigate the changing coast and reach NORTH HARBOR (TARGET)."
-            : "Steer to the glowing SHELTER beacon and avoid reefs.",
+        this.level >= 4
+          ? "Cross the outdoor approach and reach the Protected Central Shelter."
+          : this.level === 3
+            ? "Leave the coast behind. Navigate the winding gorge to INLAND REFUGE."
+            : this.level === 2
+              ? "Navigate the changing coast and reach NORTH HARBOR (TARGET)."
+              : "Steer to the glowing SHELTER beacon and avoid reefs.",
         this.width / 2,
         by + 41
       );
@@ -1248,6 +1259,42 @@ export class StormNavigationGame {
     ctx.moveTo(0, 2);
     ctx.quadraticCurveTo(6, 5 + flutter * 0.5, 11, 8 + flutter);
     ctx.stroke();
+
+    ctx.restore();
+  }
+
+  renderResearchStationScenery(ctx) {
+    ctx.save();
+    const wingW = Math.min(110, this.width * 0.22);
+    const wingH = this.height * 0.34;
+    const wingY = this.height * 0.08;
+
+    // Left & Right Station Rooms
+    const rooms = [
+      { x: 16, y: wingY, label: "LAB WING A" },
+      { x: this.width - wingW - 16, y: wingY, label: "RADAR BAY B" },
+    ];
+
+    for (const r of rooms) {
+      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 2;
+      ctx.fillRect(r.x, r.y, wingW, wingH);
+      ctx.strokeRect(r.x, r.y, wingW, wingH);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "bold 10px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(r.label, r.x + wingW / 2, r.y + wingH / 2);
+
+      // Pulsing emergency lights on station corners
+      const pulse = 0.4 + Math.abs(Math.sin(this.stormTime * 6)) * 0.6;
+      ctx.fillStyle = `rgba(244, 63, 94, ${pulse})`;
+      ctx.beginPath();
+      ctx.arc(r.x + 8, r.y + wingH - 8, 5, 0, Math.PI * 2);
+      ctx.arc(r.x + wingW - 8, r.y + wingH - 8, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.restore();
   }
