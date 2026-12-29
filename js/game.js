@@ -176,9 +176,10 @@ export class StormNavigationGame {
       this.weatherWarning.timer -= dt;
       if (this.weatherWarning.timer <= 0) {
         this.weatherState = this.weatherWarning.nextState;
+        this.blockedLanes = this.weatherWarning.pendingBlockedLanes || [];
         this.weatherWarning = null;
         this.weatherTimer = 11 + Math.random() * 5;
-        this.updateRoutesForWeather();
+        this.syncStageElementsForWeather();
         if (this.weatherState === "wind") {
           this.windAngle = (Math.random() < 0.5 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.6;
         }
@@ -191,8 +192,20 @@ export class StormNavigationGame {
       const states = ["calm", "rain", "wind"];
       const others = states.filter((s) => s !== this.weatherState);
       const nextState = others[Math.floor(Math.random() * others.length)];
-      this.weatherWarning = { nextState, timer: 3.0 };
+      const pendingBlockedLanes = this.computeBlockedLanes(nextState);
+      this.weatherWarning = { nextState, pendingBlockedLanes, timer: 3.0 };
     }
+  }
+
+  computeBlockedLanes(state) {
+    const lanes = [0, 1, 2];
+    if (state === "calm") return [];
+    const safeLane = lanes[Math.floor(Math.random() * lanes.length)];
+    const otherLanes = lanes.filter((l) => l !== safeLane);
+    if (state === "rain") {
+      return [otherLanes[Math.floor(Math.random() * otherLanes.length)]];
+    }
+    return otherLanes;
   }
 
   updateRoutesForWeather() {
@@ -418,7 +431,7 @@ export class StormNavigationGame {
     // Dynamic weather state machine & wind shifts
     this.advanceWeather(dt);
     const targetWind =
-      this.weatherState === "wind" ? 28 : this.weatherState === "rain" ? 14 : 6;
+      this.weatherState === "wind" ? 32 : this.weatherState === "rain" ? 16 : 6;
     this.windSpeed += (targetWind - this.windSpeed) * Math.min(1, dt * 1.5);
     this.windAngle += Math.sin(this.stormTime * 0.35) * 0.15 * dt;
 
@@ -755,6 +768,22 @@ export class StormNavigationGame {
     // Level 2 Coastal Scenery
     if (this.state === "running" && this.level >= 2) {
       this.renderCoastalScenery(ctx);
+    }
+
+    // Pre-closure lane warning highlight (predictable & fair)
+    if (this.state === "running" && this.weatherWarning && this.weatherWarning.pendingBlockedLanes.length > 0) {
+      const laneW = this.width / 3;
+      const pulse = 0.12 + Math.sin(this.stormTime * 12) * 0.08;
+      for (const lane of this.weatherWarning.pendingBlockedLanes) {
+        ctx.save();
+        ctx.fillStyle = `rgba(251, 191, 36, ${pulse})`;
+        ctx.fillRect(lane * laneW, 0, laneW, this.height);
+        ctx.fillStyle = "#fbbf24";
+        ctx.font = "bold 11px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("CLOSING SOON", lane * laneW + laneW / 2, this.height - 34);
+        ctx.restore();
+      }
     }
 
     // Safe and blocked route lanes
