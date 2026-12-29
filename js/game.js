@@ -75,6 +75,7 @@ export class StormNavigationGame {
     };
 
     this.hazards = [];
+    this.stageElements = [];
     this.beacons = [
       {
         x: (this.width || 800) * 0.5,
@@ -198,6 +199,7 @@ export class StormNavigationGame {
     const lanes = [0, 1, 2];
     if (this.weatherState === "calm") {
       this.blockedLanes = [];
+      this.syncStageElementsForWeather();
       return;
     }
     // Always keep at least one safe lane open
@@ -209,6 +211,52 @@ export class StormNavigationGame {
       // Strong wind blocks 2 lanes, leaving 1 guaranteed safe route
       this.blockedLanes = otherLanes;
     }
+    this.syncStageElementsForWeather();
+  }
+
+  syncStageElementsForWeather() {
+    this.stageElements = [];
+    const laneW = this.width / 3;
+
+    // Harbor gates across blocked lanes
+    for (const lane of this.blockedLanes) {
+      this.stageElements.push({
+        kind: "gate",
+        x: lane * laneW + 14,
+        y: this.height * 0.48,
+        w: laneW - 28,
+        h: 16,
+        vx: 0,
+        vy: 0,
+        isOpen: false,
+      });
+    }
+
+    // Drifting fallen debris / barriers in rain or strong wind
+    if (this.weatherState !== "calm") {
+      const count = this.weatherState === "wind" ? 2 : 1;
+      for (let i = 0; i < count; i++) {
+        const lane = this.blockedLanes[i % this.blockedLanes.length] ?? 0;
+        this.stageElements.push({
+          kind: "barrier",
+          x: lane * laneW + 24,
+          y: -30 - i * 140,
+          w: Math.max(48, laneW * 0.55),
+          h: 18,
+          vx: (Math.random() - 0.5) * 28,
+          vy: 95 + (this.weatherState === "wind" ? 45 : 0),
+          isOpen: false,
+        });
+      }
+    }
+  }
+
+  circleIntersectsRect(cx, cy, cr, rx, ry, rw, rh) {
+    const closestX = Math.max(rx, Math.min(cx, rx + rw));
+    const closestY = Math.max(ry, Math.min(cy, ry + rh));
+    const dx = cx - closestX;
+    const dy = cy - closestY;
+    return dx * dx + dy * dy <= cr * cr;
   }
 
   getSafeLanes() {
@@ -245,6 +293,7 @@ export class StormNavigationGame {
     this.level += 1;
     this.score += 250;
     this.hazards = [];
+    this.stageElements = [];
     this.beacons = [];
     this.particles = [];
     this.blockedLanes = [];
@@ -572,6 +621,49 @@ export class StormNavigationGame {
       }
     }
 
+    // Update moving stage elements (gates & drifting barriers) with safe AABB collision
+    for (let i = this.stageElements.length - 1; i >= 0; i--) {
+      const el = this.stageElements[i];
+      el.x += el.vx * dt;
+      el.y += el.vy * dt;
+
+      if (el.kind === "barrier") {
+        if (el.x < 16 || el.x + el.w > this.width - 16) {
+          el.vx *= -1;
+        }
+        if (el.y > this.height + 40) {
+          this.stageElements.splice(i, 1);
+          continue;
+        }
+      }
+
+      if (
+        !el.isOpen &&
+        !this.inShelterZone &&
+        this.circleIntersectsRect(ship.x, ship.y, ship.radius, el.x, el.y, el.w, el.h)
+      ) {
+        // Push ship safely out of the barrier/gate
+        if (ship.y < el.y + el.h / 2) {
+          ship.y = el.y - ship.radius - 1;
+          ship.vy = Math.min(0, ship.vy);
+        } else {
+          ship.y = el.y + el.h + ship.radius + 1;
+          ship.vy = Math.max(0, ship.vy);
+        }
+        if (ship.invulnTimer <= 0) {
+          this.hull -= 15;
+          ship.invulnTimer = 0.8;
+          this.spawnSplash(ship.x, ship.y, "#f59e0b", 10);
+          if (this.hull <= 0) {
+            this.hull = 0;
+            this.state = "gameover";
+            this.ui.onGameOver(Math.floor(this.score), this.distance.toFixed(1));
+            return;
+          }
+        }
+      }
+    }
+
     for (let i = this.beacons.length - 1; i >= 0; i--) {
       const b = this.beacons[i];
       b.y += b.speed * dt;
@@ -752,6 +844,31 @@ export class StormNavigationGame {
         ctx.fillText("SHELTER", 0, -34);
       }
       ctx.restore();
+    }
+
+    // Moving stage elements (gates & drifting barriers)
+    if (this.state === "running") {
+      for (const el of this.stageElements) {
+        ctx.save();
+        if (el.kind === "gate") {
+          ctx.fillStyle = "rgba(244, 63, 94, 0.35)";
+          ctx.strokeStyle = "#fb7185";
+          ctx.lineWidth = 2;
+          ctx.fillRect(el.x, el.y, el.w, el.h);
+          ctx.strokeRect(el.x, el.y, el.w, el.h);
+          ctx.fillStyle = "#ffe4e6";
+          ctx.font = "bold 10px Segoe UI, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("STORM GATE CLOSED", el.x + el.w / 2, el.y + 12);
+        } else {
+          ctx.fillStyle = "#78350f";
+          ctx.strokeStyle = "#f59e0b";
+          ctx.lineWidth = 2;
+          ctx.fillRect(el.x, el.y, el.w, el.h);
+          ctx.strokeRect(el.x, el.y, el.w, el.h);
+        }
+        ctx.restore();
+      }
     }
 
     // Hazards
