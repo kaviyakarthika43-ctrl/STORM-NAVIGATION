@@ -37,6 +37,7 @@ const timerEl = document.getElementById("timer-value");
 const weatherEl = document.getElementById("weather-value");
 const shelterEl = document.getElementById("shelter-value");
 const hullBarEl = document.getElementById("hull-bar");
+const levelCompleteTitleEl = document.getElementById("level-complete-title");
 const lcScoreEl = document.getElementById("lc-score");
 const lcTimeEl = document.getElementById("lc-time");
 const lcHullEl = document.getElementById("lc-hull");
@@ -94,7 +95,9 @@ async function init() {
             ? "linear-gradient(90deg, #f59e0b, #fbbf24)"
             : "linear-gradient(90deg, #f43f5e, #fb7185)";
     },
-    onLevelComplete({ score, elapsedTime, hull }) {
+    onLevelComplete({ level, score, elapsedTime, hull }) {
+      levelCompleteTitleEl.textContent = `LEVEL ${level} COMPLETE`;
+      nextLevelBtn.textContent = `NEXT LEVEL (LEVEL ${level + 1})`;
       lcScoreEl.textContent = score;
       lcTimeEl.textContent = formatTimer(elapsedTime);
       lcHullEl.textContent = `${hull}%`;

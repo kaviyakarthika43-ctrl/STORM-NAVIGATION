@@ -276,6 +276,14 @@ export class StormNavigationGame {
   getSafeLanes() {
     return [0, 1, 2].filter((l) => !this.blockedLanes.includes(l));
   }
+  isInsideDesignatedShelter() {
+    const zones = this.shelterZones && this.shelterZones.length ? this.shelterZones : [this.shelterZone];
+    return zones.some((sz) => {
+      if (!sz || !sz.isDesignated) return false;
+      return Math.hypot(this.ship.x - sz.x, this.ship.y - sz.y) <= sz.radius;
+    });
+  }
+
   isInsideShelterZone() {
     const zones = this.shelterZones && this.shelterZones.length ? this.shelterZones : [this.shelterZone];
     return zones.some((sz) => {
@@ -319,7 +327,12 @@ export class StormNavigationGame {
       this.shelterZones = [
         { x: this.width * 0.22, y: this.height * 0.25, radius: 46, label: "WEST COVE" },
         { x: this.width * 0.78, y: this.height * 0.32, radius: 46, label: "EAST INLET" },
-        { x: this.width * 0.5, y: this.height * 0.18, radius: 48, label: "NORTH HARBOR" },
+        { x: this.width * 0.5, y: this.height * 0.16, radius: 48, label: "NORTH HARBOR (TARGET)", isDesignated: true },
+      ];
+    } else if (this.level >= 3) {
+      this.shelterCountdown = 50;
+      this.shelterZones = [
+        { x: this.width * 0.5, y: this.height * 0.15, radius: 46, label: "DEEP SEA HAVEN (TARGET)", isDesignated: true },
       ];
     } else {
       this.shelterZones = [this.shelterZone];
@@ -453,7 +466,10 @@ export class StormNavigationGame {
 
     this.updateShip(dt);
     this.inShelterZone = this.isInsideShelterZone();
-    if (this.level === 1 && this.inShelterZone) {
+    if (
+      (this.level === 1 && this.inShelterZone) ||
+      (this.level >= 2 && this.isInsideDesignatedShelter())
+    ) {
       this.completeLevel();
       return;
     }
@@ -975,16 +991,22 @@ export class StormNavigationGame {
       ctx.font = "bold 13px Segoe UI, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(
-        this.level === 2 ? "LEVEL 2 : WINDY COAST" : "LEVEL 1 : SAFE HARBOR",
+        this.level >= 3
+          ? `LEVEL ${this.level} : OPEN TEMPEST`
+          : this.level === 2
+            ? "LEVEL 2 : WINDY COAST"
+            : "LEVEL 1 : SAFE HARBOR",
         this.width / 2,
         by + 22
       );
       ctx.fillStyle = "#e6f1ff";
       ctx.font = "12px Segoe UI, sans-serif";
       ctx.fillText(
-        this.level === 2
-          ? "Navigate the rocky coast, dodge whirlpools & use coastal shelters."
-          : "Steer to the glowing SHELTER beacon and avoid reefs.",
+        this.level >= 3
+          ? "Survive the open tempest and reach the Deep Sea Haven."
+          : this.level === 2
+            ? "Navigate the changing coast and reach NORTH HARBOR (TARGET)."
+            : "Steer to the glowing SHELTER beacon and avoid reefs.",
         this.width / 2,
         by + 41
       );
