@@ -50,6 +50,12 @@ export class StormNavigationGame {
     this.weatherTimer = 10;
     this.weatherWarning = null; // { nextState, timer }
     this.blockedLanes = []; // indices of blocked lanes (0, 1, 2)
+    this.shelterZone = {
+      x: (this.width || 800) * 0.5,
+      y: (this.height || 600) * 0.35,
+      radius: 56,
+    };
+    this.inShelterZone = false;
     this.windAngle = Math.PI * 0.25;
     this.windSpeed = 7;
     this.stormTime = 0;
@@ -207,8 +213,17 @@ export class StormNavigationGame {
   getSafeLanes() {
     return [0, 1, 2].filter((l) => !this.blockedLanes.includes(l));
   }
+  isInsideShelterZone() {
+    if (!this.shelterZone) return false;
+    const dist = Math.hypot(
+      this.ship.x - this.shelterZone.x,
+      this.ship.y - this.shelterZone.y
+    );
+    return dist <= this.shelterZone.radius;
+  }
+
   getShelterStatus() {
-    if (this.shelterTimer > 0) return "Sheltered";
+    if (this.inShelterZone || this.shelterTimer > 0) return "Sheltered";
     const nearBeacon = this.beacons.some(
       (b) => Math.hypot(this.ship.x - b.x, this.ship.y - b.y) < 110
     );
@@ -325,6 +340,7 @@ export class StormNavigationGame {
     }
 
     this.updateShip(dt);
+    this.inShelterZone = this.isInsideShelterZone();
     this.updateSpawners(dt);
     this.updateEntities(dt);
     this.updateParticles(dt);
@@ -378,10 +394,12 @@ export class StormNavigationGame {
       ship.vy += Math.cos(ship.angle) * thrust * 0.55 * dt;
     }
 
-    // Wind drift
-    const windPush = this.windSpeed * 1.4;
-    ship.vx += Math.cos(this.windAngle) * windPush * dt;
-    ship.vy += Math.sin(this.windAngle) * windPush * dt;
+    // Wind drift (blocked when inside Shelter Zone)
+    if (!this.inShelterZone) {
+      const windPush = this.windSpeed * 1.4;
+      ship.vx += Math.cos(this.windAngle) * windPush * dt;
+      ship.vy += Math.sin(this.windAngle) * windPush * dt;
+    }
 
     // Water drag
     const drag = Math.pow(0.22, dt);
@@ -484,7 +502,7 @@ export class StormNavigationGame {
         ship.vy -= (dy / dist) * pull;
       }
 
-      if (dist < ship.radius + h.radius && ship.invulnTimer <= 0) {
+      if (dist < ship.radius + h.radius && ship.invulnTimer <= 0 && !this.inShelterZone) {
         this.hull -= h.type === "whirlpool" ? 22 : 28;
         ship.invulnTimer = 1.0;
         this.spawnSplash(ship.x, ship.y, "#f43f5e", 14);
@@ -621,6 +639,37 @@ export class StormNavigationGame {
         ctx.fillText(isBlocked ? "BLOCKED" : "SAFE ROUTE", lx + laneW / 2, this.height - 16);
         ctx.restore();
       }
+    }
+
+    // Shelter Zone (protects player during dangerous weather)
+    if (this.state === "running" && this.shelterZone) {
+      const sz = this.shelterZone;
+      ctx.save();
+      ctx.translate(sz.x, sz.y);
+      ctx.fillStyle = this.inShelterZone
+        ? "rgba(52, 211, 153, 0.22)"
+        : "rgba(52, 211, 153, 0.1)";
+      ctx.beginPath();
+      ctx.arc(0, 0, sz.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = this.inShelterZone ? "#34d399" : "rgba(52, 211, 153, 0.55)";
+      ctx.lineWidth = this.inShelterZone ? 3 : 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.arc(0, 0, sz.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = "#d1fae5";
+      ctx.font = "bold 11px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(
+        this.inShelterZone ? "SAFE — PROTECTED" : "SHELTER ZONE",
+        0,
+        -sz.radius - 8
+      );
+      ctx.restore();
     }
 
     // Beacons (Shelter)
