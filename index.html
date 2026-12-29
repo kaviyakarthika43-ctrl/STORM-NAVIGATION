@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>G0639 : Storm Navigation</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas" aria-label="G0639 Storm Navigation Game Canvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-group">
+        <div class="hud-item">
+          <span class="hud-label">SCORE</span>
+          <span id="score-value" class="hud-value">0</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">DISTANCE</span>
+          <span id="distance-value" class="hud-value">0 nm</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-item hull-bar-wrap">
+          <span class="hud-label">HULL</span>
+          <div class="bar-track">
+            <div id="hull-bar" class="bar-fill"></div>
+          </div>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">WIND</span>
+          <span id="wind-value" class="hud-value">12 kt</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Start / Loading Overlay -->
+    <div id="start-screen" class="overlay">
+      <div class="panel">
+        <div class="badge">G0639</div>
+        <h1>STORM NAVIGATION</h1>
+        <p class="subtitle">Steer your vessel through raging squalls, dodge reefs &amp; whirlpools, and collect supply beacons.</p>
+        <div class="controls-hint">
+          <span><strong>W / S</strong> or <strong>&uarr; / &darr;</strong> Throttle</span>
+          <span><strong>A / D</strong> or <strong>&larr; / &rarr;</strong> Rudder</span>
+          <span><strong>Touch / Drag</strong> Steer on mobile</span>
+        </div>
+        <button id="start-btn" class="btn-primary" disabled>Loading Assets...</button>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameover-screen" class="overlay hidden">
+      <div class="panel">
+        <div class="badge danger">VESSEL LOST</div>
+        <h2>SHIPWRECKED</h2>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <span class="stat-label">FINAL SCORE</span>
+            <span id="final-score" class="stat-value">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">DISTANCE</span>
+            <span id="final-distance" class="stat-value">0 nm</span>
+          </div>
+        </div>
+        <button id="restart-btn" class="btn-primary">SAIL AGAIN</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

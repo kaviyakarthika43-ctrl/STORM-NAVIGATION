@@ -1,0 +1,466 @@
+/**
+ * StormNavigationGame
+ * Core 2D HTML5 Canvas game engine: responsive DPR-aware canvas,
+ * delta-time game loop, ship physics, storm hazards, and particles.
+ */
+export class StormNavigationGame {
+  constructor(canvas, sprites, uiCallbacks) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d");
+    this.sprites = sprites;
+    this.ui = uiCallbacks;
+
+    this.width = 0;
+    this.height = 0;
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    this.state = "idle"; // idle | running | gameover
+    this.rafId = null;
+    this.lastTime = 0;
+
+    this.input = {
+      up: false,
+      down: false,
+      left: false,
+      right: false,
+      pointerActive: false,
+      pointerX: 0,
+      pointerY: 0,
+    };
+
+    this.resetState();
+    this.handleResize();
+  }
+
+  resetState() {
+    this.score = 0;
+    this.distance = 0;
+    this.hull = 100;
+    this.windAngle = Math.PI * 0.25;
+    this.windSpeed = 14;
+    this.stormTime = 0;
+    this.lightningAlpha = 0;
+    this.nextLightning = 4;
+
+    this.ship = {
+      x: this.width * 0.5 || 400,
+      y: this.height * 0.72 || 450,
+      vx: 0,
+      vy: 0,
+      angle: 0,
+      radius: 16,
+      invulnTimer: 0,
+    };
+
+    this.hazards = [];
+    this.beacons = [];
+    this.particles = [];
+    this.rain = this.createRain(110);
+    this.spawnTimer = 0;
+    this.beaconTimer = 1.5;
+  }
+
+  createRain(count) {
+    const drops = [];
+    for (let i = 0; i < count; i++) {
+      drops.push({
+        x: Math.random() * (this.width || 800),
+        y: Math.random() * (this.height || 600),
+        len: 12 + Math.random() * 14,
+        speed: 420 + Math.random() * 260,
+      });
+    }
+    return drops;
+  }
+
+  handleResize() {
+    const rect = this.canvas.parentElement.getBoundingClientRect();
+    this.width = Math.max(320, rect.width);
+    this.height = Math.max(320, rect.height);
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    this.canvas.width = Math.floor(this.width * this.dpr);
+    this.canvas.height = Math.floor(this.height * this.dpr);
+    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+
+    if (this.state === "idle") {
+      this.ship.x = this.width * 0.5;
+      this.ship.y = this.height * 0.72;
+    }
+  }
+
+  start() {
+    this.resetState();
+    this.state = "running";
+    this.lastTime = performance.now();
+    this.ui.onHudUpdate(this.score, this.distance, this.hull, this.windSpeed);
+
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+    }
+    this.rafId = requestAnimationFrame((t) => this.loop(t));
+  }
+
+  stop() {
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+  }
+
+  loop(timestamp) {
+    const rawDt = (timestamp - this.lastTime) / 1000;
+    this.lastTime = timestamp;
+    const dt = Math.min(rawDt, 0.05);
+
+    if (this.state === "running") {
+      this.update(dt);
+    }
+    this.render();
+
+    if (this.state === "running") {
+      this.rafId = requestAnimationFrame((t) => this.loop(t));
+    }
+  }
+
+  update(dt) {
+    this.stormTime += dt;
+
+    // Dynamic wind shifts
+    this.windAngle += Math.sin(this.stormTime * 0.35) * 0.25 * dt;
+    this.windSpeed = 14 + Math.sin(this.stormTime * 0.2) * 6 + Math.min(18, this.distance * 0.12);
+
+    // Lightning flashes
+    this.nextLightning -= dt;
+    if (this.nextLightning <= 0) {
+      this.lightningAlpha = 0.65;
+      this.nextLightning = 4 + Math.random() * 7;
+    }
+    if (this.lightningAlpha > 0) {
+      this.lightningAlpha = Math.max(0, this.lightningAlpha - dt * 2.2);
+    }
+
+    this.updateShip(dt);
+    this.updateSpawners(dt);
+    this.updateEntities(dt);
+    this.updateParticles(dt);
+    this.updateRain(dt);
+
+    // Distance & passive score
+    const forwardSpeed = 120 + Math.max(0, -this.ship.vy * 0.4);
+    this.distance += (forwardSpeed * dt) / 38;
+    this.score += dt * 10;
+
+    this.ui.onHudUpdate(
+      Math.floor(this.score),
+      this.distance.toFixed(1),
+      Math.max(0, Math.round(this.hull)),
+      Math.round(this.windSpeed)
+    );
+  }
+
+  updateShip(dt) {
+    const ship = this.ship;
+    if (ship.invulnTimer > 0) {
+      ship.invulnTimer = Math.max(0, ship.invulnTimer - dt);
+    }
+
+    const turnRate = 3.1;
+    const thrust = 340;
+
+    if (this.input.left) ship.angle -= turnRate * dt;
+    if (this.input.right) ship.angle += turnRate * dt;
+
+    if (this.input.pointerActive) {
+      const dx = this.input.pointerX - ship.x;
+      const dy = this.input.pointerY - ship.y;
+      if (Math.hypot(dx, dy) > 12) {
+        const targetAngle = Math.atan2(dx, -dy);
+        let diff = targetAngle - ship.angle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        ship.angle += Math.max(-turnRate * dt, Math.min(turnRate * dt, diff * 4 * dt * 10));
+        ship.vx += Math.sin(ship.angle) * thrust * 0.85 * dt;
+        ship.vy -= Math.cos(ship.angle) * thrust * 0.85 * dt;
+      }
+    }
+
+    if (this.input.up) {
+      ship.vx += Math.sin(ship.angle) * thrust * dt;
+      ship.vy -= Math.cos(ship.angle) * thrust * dt;
+    }
+    if (this.input.down) {
+      ship.vx -= Math.sin(ship.angle) * thrust * 0.55 * dt;
+      ship.vy += Math.cos(ship.angle) * thrust * 0.55 * dt;
+    }
+
+    // Wind drift
+    const windPush = this.windSpeed * 1.4;
+    ship.vx += Math.cos(this.windAngle) * windPush * dt;
+    ship.vy += Math.sin(this.windAngle) * windPush * dt;
+
+    // Water drag
+    const drag = Math.pow(0.22, dt);
+    ship.vx *= drag;
+    ship.vy *= drag;
+
+    ship.x += ship.vx * dt;
+    ship.y += ship.vy * dt;
+
+    // Keep within viewport bounds
+    const pad = 24;
+    if (ship.x < pad) {
+      ship.x = pad;
+      ship.vx *= -0.3;
+    } else if (ship.x > this.width - pad) {
+      ship.x = this.width - pad;
+      ship.vx *= -0.3;
+    }
+    if (ship.y < pad + 40) {
+      ship.y = pad + 40;
+      ship.vy *= -0.3;
+    } else if (ship.y > this.height - pad) {
+      ship.y = this.height - pad;
+      ship.vy *= -0.3;
+    }
+
+    // Wake particles
+    if (Math.random() < 0.6) {
+      this.particles.push({
+        x: ship.x - Math.sin(ship.angle) * 18,
+        y: ship.y + Math.cos(ship.angle) * 18,
+        vx: (Math.random() - 0.5) * 20,
+        vy: 50 + Math.random() * 30,
+        life: 0.55,
+        maxLife: 0.55,
+        size: 3 + Math.random() * 3,
+        color: "rgba(186, 230, 253, 0.55)",
+      });
+    }
+  }
+
+  updateSpawners(dt) {
+    this.spawnTimer -= dt;
+    if (this.spawnTimer <= 0) {
+      const difficulty = Math.min(1.6, 1 + this.distance * 0.015);
+      this.spawnTimer = Math.max(0.45, 1.35 / difficulty);
+
+      const isWhirlpool = Math.random() < 0.3;
+      this.hazards.push({
+        type: isWhirlpool ? "whirlpool" : "reef",
+        x: 36 + Math.random() * (this.width - 72),
+        y: -40,
+        radius: isWhirlpool ? 28 : 22,
+        speed: (130 + Math.random() * 70) * difficulty,
+        rot: Math.random() * Math.PI * 2,
+      });
+    }
+
+    this.beaconTimer -= dt;
+    if (this.beaconTimer <= 0) {
+      this.beaconTimer = 2.6 + Math.random() * 2.2;
+      this.beacons.push({
+        x: 36 + Math.random() * (this.width - 72),
+        y: -30,
+        radius: 16,
+        speed: 145,
+        pulse: 0,
+      });
+    }
+  }
+
+  updateEntities(dt) {
+    const ship = this.ship;
+
+    for (let i = this.hazards.length - 1; i >= 0; i--) {
+      const h = this.hazards[i];
+      h.y += h.speed * dt;
+      h.rot += (h.type === "whirlpool" ? 3.2 : 0.2) * dt;
+
+      const dx = ship.x - h.x;
+      const dy = ship.y - h.y;
+      const dist = Math.hypot(dx, dy);
+
+      // Whirlpool pull
+      if (h.type === "whirlpool" && dist < 130 && dist > 1) {
+        const pull = (1 - dist / 130) * 190 * dt;
+        ship.vx -= (dx / dist) * pull;
+        ship.vy -= (dy / dist) * pull;
+      }
+
+      if (dist < ship.radius + h.radius && ship.invulnTimer <= 0) {
+        this.hull -= h.type === "whirlpool" ? 22 : 28;
+        ship.invulnTimer = 1.0;
+        this.spawnSplash(ship.x, ship.y, "#f43f5e", 14);
+
+        if (this.hull <= 0) {
+          this.hull = 0;
+          this.state = "gameover";
+          this.ui.onGameOver(Math.floor(this.score), this.distance.toFixed(1));
+          return;
+        }
+      }
+
+      if (h.y > this.height + 60) {
+        this.hazards.splice(i, 1);
+      }
+    }
+
+    for (let i = this.beacons.length - 1; i >= 0; i--) {
+      const b = this.beacons[i];
+      b.y += b.speed * dt;
+      b.pulse += dt * 4;
+
+      const dist = Math.hypot(ship.x - b.x, ship.y - b.y);
+      if (dist < ship.radius + b.radius) {
+        this.score += 100;
+        this.hull = Math.min(100, this.hull + 10);
+        this.spawnSplash(b.x, b.y, "#34d399", 12);
+        this.beacons.splice(i, 1);
+        continue;
+      }
+
+      if (b.y > this.height + 50) {
+        this.beacons.splice(i, 1);
+      }
+    }
+  }
+
+  spawnSplash(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 40 + Math.random() * 120;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        life: 0.45,
+        maxLife: 0.45,
+        size: 3 + Math.random() * 3,
+        color,
+      });
+    }
+  }
+
+  updateParticles(dt) {
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      if (p.life <= 0) {
+        this.particles.splice(i, 1);
+      }
+    }
+  }
+
+  updateRain(dt) {
+    const windDx = Math.cos(this.windAngle) * this.windSpeed * 8;
+    for (const r of this.rain) {
+      r.x += windDx * dt;
+      r.y += r.speed * dt;
+      if (r.y > this.height) {
+        r.y = -20;
+        r.x = Math.random() * this.width;
+      }
+      if (r.x > this.width) r.x -= this.width;
+      if (r.x < 0) r.x += this.width;
+    }
+  }
+
+  render() {
+    const ctx = this.ctx;
+
+    // Deep ocean background
+    const bg = ctx.createLinearGradient(0, 0, 0, this.height);
+    bg.addColorStop(0, "#071426");
+    bg.addColorStop(1, "#0b223d");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, this.width, this.height);
+
+    // Subtle rolling wave lines
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.08)";
+    ctx.lineWidth = 2;
+    const waveOffset = (this.stormTime * 90) % 60;
+    for (let y = -60 + waveOffset; y < this.height + 60; y += 60) {
+      ctx.beginPath();
+      for (let x = 0; x <= this.width; x += 40) {
+        const wy = y + Math.sin(x * 0.02 + this.stormTime * 2.2) * 8;
+        if (x === 0) ctx.moveTo(x, wy);
+        else ctx.lineTo(x, wy);
+      }
+      ctx.stroke();
+    }
+
+    // Beacons
+    for (const b of this.beacons) {
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      const scale = 1 + Math.sin(b.pulse) * 0.1;
+      ctx.scale(scale, scale);
+      ctx.drawImage(this.sprites.beacon, -24, -24);
+      ctx.restore();
+    }
+
+    // Hazards
+    for (const h of this.hazards) {
+      ctx.save();
+      ctx.translate(h.x, h.y);
+      ctx.rotate(h.rot);
+      if (h.type === "whirlpool") {
+        this.drawWhirlpool(ctx, h.radius);
+      } else {
+        ctx.drawImage(this.sprites.reef, -32, -32);
+      }
+      ctx.restore();
+    }
+
+    // Particles
+    for (const p of this.particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Player ship
+    ctx.save();
+    ctx.translate(this.ship.x, this.ship.y);
+    ctx.rotate(this.ship.angle);
+    if (this.ship.invulnTimer > 0 && Math.floor(this.ship.invulnTimer * 12) % 2 === 0) {
+      ctx.globalAlpha = 0.45;
+    }
+    ctx.drawImage(this.sprites.ship, -32, -32);
+    ctx.restore();
+
+    // Rain
+    ctx.strokeStyle = "rgba(186, 230, 253, 0.28)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    const wx = Math.cos(this.windAngle) * 6;
+    for (const r of this.rain) {
+      ctx.moveTo(r.x, r.y);
+      ctx.lineTo(r.x + wx, r.y + r.len);
+    }
+    ctx.stroke();
+
+    // Lightning flash
+    if (this.lightningAlpha > 0) {
+      ctx.fillStyle = `rgba(224, 242, 254, ${this.lightningAlpha})`;
+      ctx.fillRect(0, 0, this.width, this.height);
+    }
+  }
+
+  drawWhirlpool(ctx, radius) {
+    ctx.strokeStyle = "rgba(125, 211, 252, 0.55)";
+    ctx.lineWidth = 2;
+    for (let r = radius; r >= 6; r -= 7) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 1.45);
+      ctx.stroke();
+    }
+  }
+}

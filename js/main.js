@@ -1,0 +1,112 @@
+import { AssetManager } from "./assets.js";
+import { StormNavigationGame } from "./game.js";
+
+const canvas = document.getElementById("game-canvas");
+const hud = document.getElementById("hud");
+const startScreen = document.getElementById("start-screen");
+const gameoverScreen = document.getElementById("gameover-screen");
+
+const startBtn = document.getElementById("start-btn");
+const restartBtn = document.getElementById("restart-btn");
+
+const scoreEl = document.getElementById("score-value");
+const distanceEl = document.getElementById("distance-value");
+const hullBarEl = document.getElementById("hull-bar");
+const windEl = document.getElementById("wind-value");
+const finalScoreEl = document.getElementById("final-score");
+const finalDistanceEl = document.getElementById("final-distance");
+
+let game = null;
+
+async function init() {
+  const assets = new AssetManager();
+  const sprites = await assets.loadAll();
+
+  game = new StormNavigationGame(canvas, sprites, {
+    onHudUpdate(score, distance, hull, wind) {
+      scoreEl.textContent = score;
+      distanceEl.textContent = `${distance} nm`;
+      windEl.textContent = `${wind} kt`;
+      hullBarEl.style.width = `${hull}%`;
+      hullBarEl.style.background =
+        hull > 50
+          ? "linear-gradient(90deg, #34d399, #38bdf8)"
+          : hull > 25
+            ? "linear-gradient(90deg, #f59e0b, #fbbf24)"
+            : "linear-gradient(90deg, #f43f5e, #fb7185)";
+    },
+    onGameOver(score, distance) {
+      finalScoreEl.textContent = score;
+      finalDistanceEl.textContent = `${distance} nm`;
+      hud.classList.add("hidden");
+      gameoverScreen.classList.remove("hidden");
+    },
+  });
+
+  // Render initial ocean frame
+  game.render();
+
+  startBtn.disabled = false;
+  startBtn.textContent = "SET SAIL";
+
+  startBtn.addEventListener("click", startGame);
+  restartBtn.addEventListener("click", startGame);
+
+  window.addEventListener("resize", () => game.handleResize());
+  setupControls();
+}
+
+function startGame() {
+  startScreen.classList.add("hidden");
+  gameoverScreen.classList.add("hidden");
+  hud.classList.remove("hidden");
+  game.start();
+}
+
+function setupControls() {
+  const keyMap = {
+    ArrowUp: "up",
+    KeyW: "up",
+    ArrowDown: "down",
+    KeyS: "down",
+    ArrowLeft: "left",
+    KeyA: "left",
+    ArrowRight: "right",
+    KeyD: "right",
+  };
+
+  window.addEventListener("keydown", (e) => {
+    const action = keyMap[e.code];
+    if (action && game) {
+      game.input[action] = true;
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    const action = keyMap[e.code];
+    if (action && game) {
+      game.input[action] = false;
+    }
+  });
+
+  const setPointer = (e) => {
+    if (!game) return;
+    const rect = canvas.getBoundingClientRect();
+    game.input.pointerActive = true;
+    game.input.pointerX = e.clientX - rect.left;
+    game.input.pointerY = e.clientY - rect.top;
+  };
+
+  canvas.addEventListener("pointerdown", setPointer);
+  canvas.addEventListener("pointermove", (e) => {
+    if (game && game.input.pointerActive) setPointer(e);
+  });
+  window.addEventListener("pointerup", () => {
+    if (game) game.input.pointerActive = false;
+  });
+  window.addEventListener("pointercancel", () => {
+    if (game) game.input.pointerActive = false;
+  });
+}
+
+init();
