@@ -149,6 +149,7 @@ export class StormNavigationGame {
     this.state = "paused";
     this.clearInputs();
     this.stop();
+    if (this.sound) this.sound.updateAmbience(this.weatherState, false);
   }
 
   resume() {
@@ -393,6 +394,7 @@ export class StormNavigationGame {
     this.state = "level_complete";
     this.clearInputs();
     this.stop();
+    if (this.sound) this.sound.updateAmbience(this.weatherState, false);
     if (!this.enteredClosedRoute) {
       this.score += 300;
     }
