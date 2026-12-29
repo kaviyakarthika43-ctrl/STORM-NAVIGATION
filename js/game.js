@@ -47,6 +47,13 @@ export class StormNavigationGame {
     this.shelterTimer = 0;
     this.shelterCountdown = 35;
     this.levelBannerTimer = 4.5;
+    this.enteredClosedRoute = false;
+    this.checkpoint = {
+      x: (this.width || 800) * 0.5,
+      y: (this.height || 600) * 0.52,
+      radius: 26,
+      collected: false,
+    };
     this.weatherState = "calm"; // calm | rain | wind
     this.weatherTimer = 10;
     this.weatherWarning = null; // { nextState, timer }
@@ -335,6 +342,13 @@ export class StormNavigationGame {
     this.shelterTimer = 0;
     this.shelterCountdown = 45;
     this.levelBannerTimer = 4.5;
+    this.enteredClosedRoute = false;
+    this.checkpoint = {
+      x: this.width * 0.5,
+      y: this.height * 0.52,
+      radius: 26,
+      collected: false,
+    };
     if (this.level === 2) {
       this.shelterZones = [
         { x: this.width * 0.22, y: this.height * 0.25, radius: 46, label: "WEST COVE" },
@@ -369,6 +383,10 @@ export class StormNavigationGame {
     this.state = "level_complete";
     this.clearInputs();
     this.stop();
+    if (!this.enteredClosedRoute) {
+      this.score += 300;
+    }
+    this.score += Math.round(this.shelterCountdown * 10);
     if (this.ui.onLevelComplete) {
       this.ui.onLevelComplete({
         level: this.level,
@@ -478,6 +496,23 @@ export class StormNavigationGame {
     }
 
     this.updateShip(dt);
+    // Track safe-path decision challenge
+    if (this.blockedLanes.length > 0) {
+      const laneW = this.width / 3;
+      const shipLane = Math.min(2, Math.max(0, Math.floor(this.ship.x / laneW)));
+      if (this.blockedLanes.includes(shipLane)) {
+        this.enteredClosedRoute = true;
+      }
+    }
+    // Checkpoint collection
+    if (this.checkpoint && !this.checkpoint.collected) {
+      if (Math.hypot(this.ship.x - this.checkpoint.x, this.ship.y - this.checkpoint.y) <= this.ship.radius + this.checkpoint.radius) {
+        this.checkpoint.collected = true;
+        this.score += 75;
+        this.shelterCountdown += 5;
+        this.spawnSplash(this.checkpoint.x, this.checkpoint.y, "#38bdf8", 12);
+      }
+    }
     this.inShelterZone = this.isInsideShelterZone();
     if (
       (this.level === 1 && this.inShelterZone) ||
@@ -862,8 +897,35 @@ export class StormNavigationGame {
         ctx.font = "bold 11px Segoe UI, sans-serif";
         ctx.textAlign = "center";
         ctx.fillText(isBlocked ? "BLOCKED" : "SAFE ROUTE", lx + laneW / 2, this.height - 16);
+        // Route signpost at top of lane
+        ctx.fillStyle = "rgba(8, 20, 38, 0.8)";
+        ctx.fillRect(lx + laneW / 2 - 42, 64, 84, 22);
+        ctx.strokeStyle = isBlocked ? "#fb7185" : "#34d399";
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(lx + laneW / 2 - 42, 64, 84, 22);
+        ctx.fillStyle = isBlocked ? "#fb7185" : "#34d399";
+        ctx.fillText(isBlocked ? "✕ CLOSED" : "▲ OPEN", lx + laneW / 2, 79);
         ctx.restore();
       }
+    }
+
+    // Checkpoint buoy
+    if (this.state === "running" && this.checkpoint && !this.checkpoint.collected) {
+      const cp = this.checkpoint;
+      ctx.save();
+      ctx.translate(cp.x, cp.y);
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.arc(0, 0, cp.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#bae6fd";
+      ctx.font = "bold 10px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("CHECKPOINT (+5s)", 0, -cp.radius - 6);
+      ctx.restore();
     }
 
     // Shelter Zones (protects player during dangerous weather)
