@@ -332,7 +332,8 @@ export class StormNavigationGame {
     } else if (this.level >= 3) {
       this.shelterCountdown = 50;
       this.shelterZones = [
-        { x: this.width * 0.5, y: this.height * 0.15, radius: 46, label: "DEEP SEA HAVEN (TARGET)", isDesignated: true },
+        { x: this.width * 0.28, y: this.height * 0.42, radius: 44, label: "RIVER OUTPOST" },
+        { x: this.width * 0.5, y: this.height * 0.14, radius: 48, label: "INLAND REFUGE (TARGET)", isDesignated: true },
       ];
     } else {
       this.shelterZones = [this.shelterZone];
@@ -792,9 +793,11 @@ export class StormNavigationGame {
       ctx.stroke();
     }
 
-    // Level 2 Coastal Scenery
-    if (this.state === "running" && this.level >= 2) {
+    // Level 2 Coastal Scenery & Level 3 Mountain Pass Scenery
+    if (this.state === "running" && this.level === 2) {
       this.renderCoastalScenery(ctx);
+    } else if (this.state === "running" && this.level >= 3) {
+      this.renderMountainPassScenery(ctx);
     }
 
     // Pre-closure lane warning highlight (predictable & fair)
@@ -992,7 +995,7 @@ export class StormNavigationGame {
       ctx.textAlign = "center";
       ctx.fillText(
         this.level >= 3
-          ? `LEVEL ${this.level} : OPEN TEMPEST`
+          ? `LEVEL ${this.level} : MOUNTAIN PASS`
           : this.level === 2
             ? "LEVEL 2 : WINDY COAST"
             : "LEVEL 1 : SAFE HARBOR",
@@ -1003,7 +1006,7 @@ export class StormNavigationGame {
       ctx.font = "12px Segoe UI, sans-serif";
       ctx.fillText(
         this.level >= 3
-          ? "Survive the open tempest and reach the Deep Sea Haven."
+          ? "Leave the coast behind. Navigate the winding gorge to INLAND REFUGE."
           : this.level === 2
             ? "Navigate the changing coast and reach NORTH HARBOR (TARGET)."
             : "Steer to the glowing SHELTER beacon and avoid reefs.",
@@ -1145,6 +1148,51 @@ export class StormNavigationGame {
     ctx.quadraticCurveTo(6, 5 + flutter * 0.5, 11, 8 + flutter);
     ctx.stroke();
 
+    ctx.restore();
+  }
+
+  renderMountainPassScenery(ctx) {
+    ctx.save();
+    // Winding mountain gorge walls
+    ctx.fillStyle = "#1c1917";
+    ctx.strokeStyle = "#57534e";
+    ctx.lineWidth = 2;
+
+    // Left mountain ridge
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(44, 0);
+    ctx.lineTo(68, this.height * 0.28);
+    ctx.lineTo(32, this.height * 0.58);
+    ctx.lineTo(62, this.height * 0.85);
+    ctx.lineTo(36, this.height);
+    ctx.lineTo(0, this.height);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Right mountain ridge
+    ctx.beginPath();
+    ctx.moveTo(this.width, 0);
+    ctx.lineTo(this.width - 44, 0);
+    ctx.lineTo(this.width - 30, this.height * 0.32);
+    ctx.lineTo(this.width - 66, this.height * 0.62);
+    ctx.lineTo(this.width - 34, this.height * 0.88);
+    ctx.lineTo(this.width - 48, this.height);
+    ctx.lineTo(this.width, this.height);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Stone/timber bridges spanning the pass
+    const bridgeYs = [this.height * 0.32, this.height * 0.68];
+    for (const by of bridgeYs) {
+      ctx.fillStyle = "rgba(120, 53, 15, 0.55)";
+      ctx.fillRect(36, by, this.width - 72, 14);
+      ctx.strokeStyle = "rgba(217, 119, 6, 0.5)";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(36, by, this.width - 72, 14);
+    }
     ctx.restore();
   }
 
