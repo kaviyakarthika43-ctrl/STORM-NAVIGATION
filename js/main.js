@@ -1,4 +1,5 @@
 import { AssetManager } from "./assets.js";
+import { SoundManager } from "./audio.js";
 import { StormNavigationGame } from "./game.js";
 
 const canvas = document.getElementById("game-canvas");
@@ -30,6 +31,8 @@ const gameoverMenuBtn = document.getElementById("gameover-menu-btn");
 const settingStorm = document.getElementById("setting-storm");
 const settingRain = document.getElementById("setting-rain");
 const settingLightning = document.getElementById("setting-lightning");
+const settingVolume = document.getElementById("setting-volume");
+const settingMute = document.getElementById("setting-mute");
 
 const levelEl = document.getElementById("level-value");
 const scoreEl = document.getElementById("score-value");
@@ -45,6 +48,7 @@ const finalScoreEl = document.getElementById("final-score");
 const finalDistanceEl = document.getElementById("final-distance");
 
 let game = null;
+const sound = new SoundManager();
 
 function showOnlyScreen(screen) {
   [startScreen, tutorialScreen, settingsScreen, exitScreen, pauseScreen, levelCompleteScreen, gameoverScreen].forEach((el) => {
@@ -63,6 +67,8 @@ function formatTimer(seconds) {
 
 function applySettings() {
   if (!game) return;
+  sound.setVolume(Number(settingVolume.value) / 100);
+  sound.setMuted(settingMute.checked);
   game.setSettings({
     stormIntensity: settingStorm.value,
     showRain: settingRain.checked,
@@ -75,6 +81,7 @@ async function init() {
   const sprites = await assets.loadAll();
 
   game = new StormNavigationGame(canvas, sprites, {
+    sound,
     onHudUpdate({ level, score, elapsedTime, weather, shelter, hull }) {
       levelEl.textContent = level;
       scoreEl.textContent = score;
@@ -145,6 +152,8 @@ async function init() {
   settingStorm.addEventListener("change", applySettings);
   settingRain.addEventListener("change", applySettings);
   settingLightning.addEventListener("change", applySettings);
+  settingVolume.addEventListener("input", applySettings);
+  settingMute.addEventListener("change", applySettings);
 
   exitBtn.addEventListener("click", () => {
     window.close();
@@ -204,6 +213,7 @@ function resumeGame() {
 }
 
 function startGame() {
+  sound.init();
   showOnlyScreen(null);
   hud.classList.remove("hidden");
   game.start();

@@ -9,6 +9,8 @@ export class StormNavigationGame {
     this.ctx = canvas.getContext("2d");
     this.sprites = sprites;
     this.ui = uiCallbacks;
+    this.sound = uiCallbacks.sound || null;
+    this.footstepTimer = 0;
 
     this.width = 0;
     this.height = 0;
@@ -205,6 +207,7 @@ export class StormNavigationGame {
       const pendingBlockedLanes = this.computeBlockedLanes(nextState);
       const warningDuration = this.level >= 4 ? 2.2 : 3.0;
       this.weatherWarning = { nextState, pendingBlockedLanes, timer: warningDuration };
+      if (this.sound) this.sound.playWarning();
     }
   }
 
@@ -494,6 +497,7 @@ export class StormNavigationGame {
       if (this.nextLightning <= 0) {
         this.lightningAlpha = 0.65;
         this.nextLightning = 4 + Math.random() * 7;
+        if (this.sound) this.sound.playThunder();
       }
     } else {
       this.lightningAlpha = 0;
@@ -503,6 +507,16 @@ export class StormNavigationGame {
     }
 
     this.updateShip(dt);
+    if (this.sound) {
+      this.sound.updateAmbience(this.weatherState, true);
+      if (Math.hypot(this.ship.vx, this.ship.vy) > 55) {
+        this.footstepTimer -= dt;
+        if (this.footstepTimer <= 0) {
+          this.sound.playFootstep();
+          this.footstepTimer = 0.35;
+        }
+      }
+    }
     // Track safe-path decision challenge
     if (this.blockedLanes.length > 0) {
       const laneW = this.width / 3;
@@ -520,7 +534,11 @@ export class StormNavigationGame {
         this.spawnSplash(this.checkpoint.x, this.checkpoint.y, "#38bdf8", 12);
       }
     }
+    const wasInShelter = this.inShelterZone;
     this.inShelterZone = this.isInsideShelterZone();
+    if (!wasInShelter && this.inShelterZone && this.sound) {
+      this.sound.playShelterEntry();
+    }
     if (
       (this.level === 1 && this.inShelterZone) ||
       (this.level >= 2 && this.isInsideDesignatedShelter())
