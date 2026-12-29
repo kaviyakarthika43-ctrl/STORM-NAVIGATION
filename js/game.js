@@ -336,7 +336,62 @@ export class StormNavigationGame {
       weather: this.getWeatherLabel(),
       shelter: this.getShelterStatus(),
       hull: Math.max(0, Math.round(this.hull)),
+      assistance: this.getPlayerAssistance(),
     });
+  }
+
+  getPlayerAssistance() {
+    const levelGuides = {
+      1: {
+        title: "Reach the safe harbor",
+        message: "Training voyage: steer into the green harbor ring. Use W/Up to accelerate and A/D or ←/→ to turn.",
+      },
+      2: {
+        title: "Find North Harbor",
+        message: "The west cove and east inlet are rest stops. Finish at the marked NORTH HARBOR target.",
+      },
+      3: {
+        title: "Navigate the mountain pass",
+        message: "Thread between the gorge walls and bridges, then reach the marked INLAND REFUGE.",
+      },
+      4: {
+        title: "Reach the research station",
+        message: "Avoid the station wings and storm gates. Sail into the marked CENTRAL SHELTER to finish.",
+      },
+    };
+    const guide = levelGuides[Math.min(4, Math.max(1, this.level))];
+    const target = this.level === 1
+      ? this.shelterZone
+      : this.shelterZones.find((zone) => zone && zone.isDesignated) || this.shelterZone;
+    const dx = target.x - this.ship.x;
+    const dy = target.y - this.ship.y;
+    const targetBearing = Math.atan2(dx, -dy);
+    let angleDifference = targetBearing - this.ship.angle;
+    while (angleDifference > Math.PI) angleDifference -= Math.PI * 2;
+    while (angleDifference < -Math.PI) angleDifference += Math.PI * 2;
+
+    let heading = "Hold your course";
+    if (Math.abs(angleDifference) > 0.2) {
+      heading = angleDifference > 0 ? "Turn right (D / →)" : "Turn left (A / ←)";
+    }
+
+    let message = guide.message;
+    if (this.hull <= 35) {
+      message = "Hull critical: avoid every hazard. Collect a green supply beacon to repair 10% hull.";
+    } else if (this.shelterCountdown <= 12 && !this.inShelterZone) {
+      message = "Time is running out! Follow the target direction now; a blue checkpoint adds 5 seconds.";
+    } else if (this.weatherWarning) {
+      message = `Storm shifting: avoid lanes marked CLOSED and follow the green SAFE ROUTE.`;
+    } else if (this.hazards.some((hazard) =>
+      Math.hypot(this.ship.x - hazard.x, this.ship.y - hazard.y) < 115
+    )) {
+      message = "Hazard nearby: steer clear of the reef or whirlpool, then continue toward the target.";
+    }
+
+    const direction = this.inShelterZone && this.level > 1
+      ? "Rest stop reached — continue to the marked target shelter."
+      : `${heading}. On touch, drag toward the target.`;
+    return { level: this.level, title: guide.title, message, direction };
   }
 
   startNextLevel() {
@@ -435,7 +490,7 @@ export class StormNavigationGame {
   loop(timestamp) {
     const rawDt = (timestamp - this.lastTime) / 1000;
     this.lastTime = timestamp;
-    const dt = Math.min(rawDt, 0.05);
+    const dt = Math.max(0, Math.min(rawDt, 0.05));
 
     if (this.state === "running") {
       this.update(dt);

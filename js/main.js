@@ -90,6 +90,11 @@ const timerEl = document.getElementById("timer-value");
 const weatherEl = document.getElementById("weather-value");
 const shelterEl = document.getElementById("shelter-value");
 const hullBarEl = document.getElementById("hull-bar");
+const playerAssist = document.getElementById("player-assist");
+const assistLevelEl = document.getElementById("assist-level");
+const assistTitleEl = document.getElementById("assist-title");
+const assistMessageEl = document.getElementById("assist-message");
+const assistDirectionEl = document.getElementById("assist-direction");
 const levelCompleteTitleEl = document.getElementById("level-complete-title");
 const lcScoreEl = document.getElementById("lc-score");
 const lcTimeEl = document.getElementById("lc-time");
@@ -117,6 +122,7 @@ function showOnlyScreen(screen) {
 }
 
 function formatTimer(seconds) {
+  seconds = Math.max(0, seconds);
   const mins = Math.floor(seconds / 60);
   const secs = Math.floor(seconds % 60);
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
@@ -159,7 +165,7 @@ async function init() {
 
   game = new StormNavigationGame(canvas, sprites, {
     sound,
-    onHudUpdate({ level, score, elapsedTime, weather, shelter, hull }) {
+    onHudUpdate({ level, score, elapsedTime, weather, shelter, hull, assistance }) {
       levelEl.textContent = level;
       scoreEl.textContent = score;
       timerEl.textContent = formatTimer(elapsedTime);
@@ -178,8 +184,13 @@ async function init() {
           : hull > 25
             ? "linear-gradient(90deg, #f59e0b, #fbbf24)"
             : "linear-gradient(90deg, #f43f5e, #fb7185)";
+      assistLevelEl.textContent = `LEVEL ${assistance.level} GUIDE`;
+      assistTitleEl.textContent = assistance.title;
+      assistMessageEl.textContent = assistance.message;
+      assistDirectionEl.textContent = assistance.direction;
     },
     onLevelComplete({ level, score, elapsedTime, hull }) {
+      playerAssist.classList.add("hidden");
       saveData.unlockedLevel = Math.min(4, Math.max(saveData.unlockedLevel || 1, level + 1));
       if (!saveData.completedLevels.includes(level)) {
         saveData.completedLevels.push(level);
@@ -202,6 +213,7 @@ async function init() {
       showOnlyScreen(levelCompleteScreen);
     },
     onGameOver(score, distance) {
+      playerAssist.classList.add("hidden");
       saveData.bestScore = Math.max(saveData.bestScore || 0, score);
       writeSaveData(saveData);
       finalScoreEl.textContent = score;
@@ -257,6 +269,7 @@ async function init() {
   resumeBtn.addEventListener("click", resumeGame);
   pauseMenuBtn.addEventListener("click", () => {
     hud.classList.add("hidden");
+    playerAssist.classList.add("hidden");
     showOnlyScreen(startScreen);
     game.returnToMenu();
   });
@@ -264,6 +277,7 @@ async function init() {
   nextLevelBtn.addEventListener("click", () => {
     showOnlyScreen(null);
     hud.classList.remove("hidden");
+    playerAssist.classList.remove("hidden");
     if (nextLevelBtn.dataset.final === "1") {
       game.start();
     } else {
@@ -273,12 +287,14 @@ async function init() {
 
   levelMenuBtn.addEventListener("click", () => {
     hud.classList.add("hidden");
+    playerAssist.classList.add("hidden");
     showOnlyScreen(startScreen);
     game.returnToMenu();
   });
 
   gameoverMenuBtn.addEventListener("click", () => {
     hud.classList.add("hidden");
+    playerAssist.classList.add("hidden");
     showOnlyScreen(startScreen);
     game.returnToMenu();
   });
@@ -308,6 +324,7 @@ function startGame() {
   sound.init();
   showOnlyScreen(null);
   hud.classList.remove("hidden");
+  playerAssist.classList.remove("hidden");
   game.start();
 }
 
