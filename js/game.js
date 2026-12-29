@@ -18,6 +18,12 @@ export class StormNavigationGame {
     this.rafId = null;
     this.lastTime = 0;
 
+    this.settings = {
+      stormIntensity: "normal",
+      showRain: true,
+      showLightning: true,
+    };
+
     this.input = {
       up: false,
       down: false,
@@ -89,6 +95,24 @@ export class StormNavigationGame {
     }
   }
 
+  setSettings(newSettings) {
+    this.settings = { ...this.settings, ...newSettings };
+  }
+
+  startMenuBackground() {
+    this.state = "idle";
+    this.lastTime = performance.now();
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+    }
+    this.rafId = requestAnimationFrame((t) => this.loop(t));
+  }
+
+  returnToMenu() {
+    this.resetState();
+    this.startMenuBackground();
+  }
+
   start() {
     this.resetState();
     this.state = "running";
@@ -115,11 +139,44 @@ export class StormNavigationGame {
 
     if (this.state === "running") {
       this.update(dt);
+    } else if (this.state === "idle") {
+      this.updateAmbientStorm(dt);
     }
     this.render();
 
-    if (this.state === "running") {
+    if (this.state === "running" || this.state === "idle") {
       this.rafId = requestAnimationFrame((t) => this.loop(t));
+    }
+  }
+
+  updateAmbientStorm(dt) {
+    this.stormTime += dt;
+    const intensityMult =
+      this.settings.stormIntensity === "extreme"
+        ? 1.5
+        : this.settings.stormIntensity === "low"
+          ? 0.6
+          : 1;
+
+    this.windAngle += Math.sin(this.stormTime * 0.35) * 0.25 * dt;
+    this.windSpeed = (14 + Math.sin(this.stormTime * 0.2) * 6) * intensityMult;
+
+    if (this.settings.showLightning) {
+      this.nextLightning -= dt * intensityMult;
+      if (this.nextLightning <= 0) {
+        this.lightningAlpha = 0.55;
+        this.nextLightning = 3.5 + Math.random() * 6;
+      }
+    } else {
+      this.lightningAlpha = 0;
+    }
+
+    if (this.lightningAlpha > 0) {
+      this.lightningAlpha = Math.max(0, this.lightningAlpha - dt * 2.2);
+    }
+
+    if (this.settings.showRain) {
+      this.updateRain(dt);
     }
   }
 
@@ -131,10 +188,14 @@ export class StormNavigationGame {
     this.windSpeed = 14 + Math.sin(this.stormTime * 0.2) * 6 + Math.min(18, this.distance * 0.12);
 
     // Lightning flashes
-    this.nextLightning -= dt;
-    if (this.nextLightning <= 0) {
-      this.lightningAlpha = 0.65;
-      this.nextLightning = 4 + Math.random() * 7;
+    if (this.settings.showLightning) {
+      this.nextLightning -= dt;
+      if (this.nextLightning <= 0) {
+        this.lightningAlpha = 0.65;
+        this.nextLightning = 4 + Math.random() * 7;
+      }
+    } else {
+      this.lightningAlpha = 0;
     }
     if (this.lightningAlpha > 0) {
       this.lightningAlpha = Math.max(0, this.lightningAlpha - dt * 2.2);
@@ -437,15 +498,17 @@ export class StormNavigationGame {
     ctx.restore();
 
     // Rain
-    ctx.strokeStyle = "rgba(186, 230, 253, 0.28)";
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    const wx = Math.cos(this.windAngle) * 6;
-    for (const r of this.rain) {
-      ctx.moveTo(r.x, r.y);
-      ctx.lineTo(r.x + wx, r.y + r.len);
+    if (this.settings.showRain) {
+      ctx.strokeStyle = "rgba(186, 230, 253, 0.28)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      const wx = Math.cos(this.windAngle) * 6;
+      for (const r of this.rain) {
+        ctx.moveTo(r.x, r.y);
+        ctx.lineTo(r.x + wx, r.y + r.len);
+      }
+      ctx.stroke();
     }
-    ctx.stroke();
 
     // Lightning flash
     if (this.lightningAlpha > 0) {

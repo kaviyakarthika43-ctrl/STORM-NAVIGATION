@@ -37,18 +37,89 @@
       </div>
     </div>
 
-    <!-- Start / Loading Overlay -->
+    <!-- Main Menu Overlay -->
     <div id="start-screen" class="overlay">
-      <div class="panel">
-        <div class="badge">G0639</div>
+      <div class="panel menu-panel">
+        <div class="compass-emblem" aria-hidden="true">&#9737;</div>
+        <div class="badge">EXPEDITION G0639</div>
         <h1>STORM NAVIGATION</h1>
-        <p class="subtitle">Steer your vessel through raging squalls, dodge reefs &amp; whirlpools, and collect supply beacons.</p>
-        <div class="controls-hint">
-          <span><strong>W / S</strong> or <strong>&uarr; / &darr;</strong> Throttle</span>
-          <span><strong>A / D</strong> or <strong>&larr; / &rarr;</strong> Rudder</span>
-          <span><strong>Touch / Drag</strong> Steer on mobile</span>
+        <p class="subtitle">Chart a course through the tempest. Outmaneuver jagged reefs, resist the pull of whirlpools, and recover lost beacons.</p>
+
+        <nav class="menu-actions" aria-label="Main Menu">
+          <button id="play-btn" class="btn-primary" disabled>LOADING...</button>
+          <button id="tutorial-btn" class="btn-secondary">TUTORIAL</button>
+          <button id="settings-btn" class="btn-secondary">SETTINGS</button>
+          <button id="exit-btn" class="btn-ghost">EXIT</button>
+        </nav>
+      </div>
+    </div>
+
+    <!-- Tutorial Overlay -->
+    <div id="tutorial-screen" class="overlay hidden">
+      <div class="panel">
+        <div class="badge">CAPTAIN'S LOG</div>
+        <h2>HOW TO SAIL</h2>
+        <div class="tutorial-list">
+          <div class="tutorial-item">
+            <span class="tutorial-icon">&#9096;</span>
+            <div>
+              <strong>Helm &amp; Throttle</strong>
+              <p>Use <strong>W / S</strong> or <strong>&uarr; / &darr;</strong> for throttle, and <strong>A / D</strong> or <strong>&larr; / &rarr;</strong> for rudder. On touch devices, drag anywhere to steer.</p>
+            </div>
+          </div>
+          <div class="tutorial-item">
+            <span class="tutorial-icon">&#9888;</span>
+            <div>
+              <strong>Reefs &amp; Whirlpools</strong>
+              <p>Avoid jagged reefs and swirling whirlpools. Whirlpools pull your vessel inward—use full throttle to break free.</p>
+            </div>
+          </div>
+          <div class="tutorial-item">
+            <span class="tutorial-icon">&#10022;</span>
+            <div>
+              <strong>Supply Beacons</strong>
+              <p>Collect glowing green beacons to earn <strong>+100 Score</strong> and repair <strong>+10% Hull</strong>.</p>
+            </div>
+          </div>
         </div>
-        <button id="start-btn" class="btn-primary" disabled>Loading Assets...</button>
+        <button id="tutorial-back-btn" class="btn-primary">BACK TO MENU</button>
+      </div>
+    </div>
+
+    <!-- Settings Overlay -->
+    <div id="settings-screen" class="overlay hidden">
+      <div class="panel">
+        <div class="badge">SHIP'S INSTRUMENTS</div>
+        <h2>SETTINGS</h2>
+        <div class="settings-list">
+          <div class="setting-row">
+            <label for="setting-storm">Storm Intensity</label>
+            <select id="setting-storm" class="select-input">
+              <option value="low">Calm Squall</option>
+              <option value="normal" selected>Raging Gale</option>
+              <option value="extreme">Tempest</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <label for="setting-rain">Rain Effects</label>
+            <input type="checkbox" id="setting-rain" class="toggle-input" checked />
+          </div>
+          <div class="setting-row">
+            <label for="setting-lightning">Lightning Flashes</label>
+            <input type="checkbox" id="setting-lightning" class="toggle-input" checked />
+          </div>
+        </div>
+        <button id="settings-back-btn" class="btn-primary">SAVE &amp; RETURN</button>
+      </div>
+    </div>
+
+    <!-- Exit / Safe Harbor Overlay -->
+    <div id="exit-screen" class="overlay hidden">
+      <div class="panel">
+        <div class="badge">SAFE HARBOR</div>
+        <h2>VOYAGE PAUSED</h2>
+        <p class="subtitle">Your vessel is anchored safely in port. You may close this tab or return to the deck.</p>
+        <button id="exit-return-btn" class="btn-primary">RETURN TO MENU</button>
       </div>
     </div>
 
@@ -67,7 +138,10 @@
             <span id="final-distance" class="stat-value">0 nm</span>
           </div>
         </div>
-        <button id="restart-btn" class="btn-primary">SAIL AGAIN</button>
+        <div class="menu-actions">
+          <button id="restart-btn" class="btn-primary">SAIL AGAIN</button>
+          <button id="gameover-menu-btn" class="btn-secondary">MAIN MENU</button>
+        </div>
       </div>
     </div>
   </div>

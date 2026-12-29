@@ -4,10 +4,25 @@ import { StormNavigationGame } from "./game.js";
 const canvas = document.getElementById("game-canvas");
 const hud = document.getElementById("hud");
 const startScreen = document.getElementById("start-screen");
+const tutorialScreen = document.getElementById("tutorial-screen");
+const settingsScreen = document.getElementById("settings-screen");
+const exitScreen = document.getElementById("exit-screen");
 const gameoverScreen = document.getElementById("gameover-screen");
 
-const startBtn = document.getElementById("start-btn");
+const playBtn = document.getElementById("play-btn");
+const tutorialBtn = document.getElementById("tutorial-btn");
+const settingsBtn = document.getElementById("settings-btn");
+const exitBtn = document.getElementById("exit-btn");
+
+const tutorialBackBtn = document.getElementById("tutorial-back-btn");
+const settingsBackBtn = document.getElementById("settings-back-btn");
+const exitReturnBtn = document.getElementById("exit-return-btn");
 const restartBtn = document.getElementById("restart-btn");
+const gameoverMenuBtn = document.getElementById("gameover-menu-btn");
+
+const settingStorm = document.getElementById("setting-storm");
+const settingRain = document.getElementById("setting-rain");
+const settingLightning = document.getElementById("setting-lightning");
 
 const scoreEl = document.getElementById("score-value");
 const distanceEl = document.getElementById("distance-value");
@@ -17,6 +32,24 @@ const finalScoreEl = document.getElementById("final-score");
 const finalDistanceEl = document.getElementById("final-distance");
 
 let game = null;
+
+function showOnlyScreen(screen) {
+  [startScreen, tutorialScreen, settingsScreen, exitScreen, gameoverScreen].forEach((el) => {
+    el.classList.add("hidden");
+  });
+  if (screen) {
+    screen.classList.remove("hidden");
+  }
+}
+
+function applySettings() {
+  if (!game) return;
+  game.setSettings({
+    stormIntensity: settingStorm.value,
+    showRain: settingRain.checked,
+    showLightning: settingLightning.checked,
+  });
+}
 
 async function init() {
   const assets = new AssetManager();
@@ -39,26 +72,50 @@ async function init() {
       finalScoreEl.textContent = score;
       finalDistanceEl.textContent = `${distance} nm`;
       hud.classList.add("hidden");
-      gameoverScreen.classList.remove("hidden");
+      showOnlyScreen(gameoverScreen);
     },
   });
 
-  // Render initial ocean frame
-  game.render();
+  applySettings();
+  game.startMenuBackground();
 
-  startBtn.disabled = false;
-  startBtn.textContent = "SET SAIL";
+  playBtn.disabled = false;
+  playBtn.textContent = "PLAY";
 
-  startBtn.addEventListener("click", startGame);
+  playBtn.addEventListener("click", startGame);
   restartBtn.addEventListener("click", startGame);
+
+  tutorialBtn.addEventListener("click", () => showOnlyScreen(tutorialScreen));
+  tutorialBackBtn.addEventListener("click", () => showOnlyScreen(startScreen));
+
+  settingsBtn.addEventListener("click", () => showOnlyScreen(settingsScreen));
+  settingsBackBtn.addEventListener("click", () => {
+    applySettings();
+    showOnlyScreen(startScreen);
+  });
+
+  settingStorm.addEventListener("change", applySettings);
+  settingRain.addEventListener("change", applySettings);
+  settingLightning.addEventListener("change", applySettings);
+
+  exitBtn.addEventListener("click", () => {
+    window.close();
+    showOnlyScreen(exitScreen);
+  });
+  exitReturnBtn.addEventListener("click", () => showOnlyScreen(startScreen));
+
+  gameoverMenuBtn.addEventListener("click", () => {
+    hud.classList.add("hidden");
+    showOnlyScreen(startScreen);
+    game.returnToMenu();
+  });
 
   window.addEventListener("resize", () => game.handleResize());
   setupControls();
 }
 
 function startGame() {
-  startScreen.classList.add("hidden");
-  gameoverScreen.classList.add("hidden");
+  showOnlyScreen(null);
   hud.classList.remove("hidden");
   game.start();
 }
