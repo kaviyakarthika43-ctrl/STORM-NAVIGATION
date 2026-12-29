@@ -187,7 +187,8 @@ export class StormNavigationGame {
         this.weatherState = this.weatherWarning.nextState;
         this.blockedLanes = this.weatherWarning.pendingBlockedLanes || [];
         this.weatherWarning = null;
-        this.weatherTimer = 11 + Math.random() * 5;
+        this.weatherTimer =
+          this.level >= 4 ? 5.5 + Math.random() * 2.5 : 11 + Math.random() * 5;
         this.syncStageElementsForWeather();
         if (this.weatherState === "wind") {
           this.windAngle = (Math.random() < 0.5 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.6;
@@ -202,7 +203,8 @@ export class StormNavigationGame {
       const others = states.filter((s) => s !== this.weatherState);
       const nextState = others[Math.floor(Math.random() * others.length)];
       const pendingBlockedLanes = this.computeBlockedLanes(nextState);
-      this.weatherWarning = { nextState, pendingBlockedLanes, timer: 3.0 };
+      const warningDuration = this.level >= 4 ? 2.2 : 3.0;
+      this.weatherWarning = { nextState, pendingBlockedLanes, timer: warningDuration };
     }
   }
 

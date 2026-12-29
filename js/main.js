@@ -96,8 +96,14 @@ async function init() {
             : "linear-gradient(90deg, #f43f5e, #fb7185)";
     },
     onLevelComplete({ level, score, elapsedTime, hull }) {
-      levelCompleteTitleEl.textContent = `LEVEL ${level} COMPLETE`;
-      nextLevelBtn.textContent = `NEXT LEVEL (LEVEL ${level + 1})`;
+      if (level >= 4) {
+        levelCompleteTitleEl.textContent = "MISSION COMPLETE";
+        nextLevelBtn.textContent = "PLAY AGAIN";
+      } else {
+        levelCompleteTitleEl.textContent = `LEVEL ${level} COMPLETE`;
+        nextLevelBtn.textContent = `NEXT LEVEL (LEVEL ${level + 1})`;
+      }
+      nextLevelBtn.dataset.final = level >= 4 ? "1" : "0";
       lcScoreEl.textContent = score;
       lcTimeEl.textContent = formatTimer(elapsedTime);
       lcHullEl.textContent = `${hull}%`;
@@ -153,7 +159,11 @@ async function init() {
   nextLevelBtn.addEventListener("click", () => {
     showOnlyScreen(null);
     hud.classList.remove("hidden");
-    game.startNextLevel();
+    if (nextLevelBtn.dataset.final === "1") {
+      game.start();
+    } else {
+      game.startNextLevel();
+    }
   });
 
   levelMenuBtn.addEventListener("click", () => {
