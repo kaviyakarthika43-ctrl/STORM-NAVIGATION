@@ -77,6 +77,7 @@ export class StormNavigationGame {
 
     this.hazards = [];
     this.stageElements = [];
+    this.slipperyZones = [];
     this.beacons = [
       {
         x: (this.width || 800) * 0.5,
@@ -230,6 +231,7 @@ export class StormNavigationGame {
 
   syncStageElementsForWeather() {
     this.stageElements = [];
+    this.slipperyZones = [];
     const laneW = this.width / 3;
 
     // Harbor gates across blocked lanes
@@ -262,6 +264,15 @@ export class StormNavigationGame {
           isOpen: false,
         });
       }
+
+      // Slippery rapid/slick sections in open or transition lanes
+      const safeLanes = this.getSafeLanes();
+      const slipLane = safeLanes[0] ?? 1;
+      this.slipperyZones.push({
+        x: slipLane * laneW + laneW * 0.5,
+        y: this.height * 0.56,
+        radius: 44,
+      });
     }
   }
 
@@ -316,6 +327,7 @@ export class StormNavigationGame {
     this.score += 250;
     this.hazards = [];
     this.stageElements = [];
+    this.slipperyZones = [];
     this.beacons = [];
     this.particles = [];
     this.blockedLanes = [];
@@ -543,8 +555,13 @@ export class StormNavigationGame {
       ship.vy += Math.sin(this.windAngle) * windPush * dt;
     }
 
-    // Water drag
-    const drag = Math.pow(0.22, dt);
+    // Water drag (reduced on slippery sections)
+    const onSlippery =
+      this.slipperyZones &&
+      this.slipperyZones.some(
+        (z) => Math.hypot(ship.x - z.x, ship.y - z.y) <= z.radius
+      );
+    const drag = Math.pow(onSlippery ? 0.65 : 0.22, dt);
     ship.vx *= drag;
     ship.vy *= drag;
 
@@ -903,6 +920,28 @@ export class StormNavigationGame {
         ctx.fillText("SHELTER", 0, -34);
       }
       ctx.restore();
+    }
+
+    // Slippery sections
+    if (this.state === "running" && this.slipperyZones) {
+      for (const z of this.slipperyZones) {
+        ctx.save();
+        ctx.translate(z.x, z.y);
+        ctx.fillStyle = "rgba(56, 189, 248, 0.16)";
+        ctx.beginPath();
+        ctx.arc(0, 0, z.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(125, 211, 252, 0.55)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = "#bae6fd";
+        ctx.font = "bold 10px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("SLIPPERY", 0, 4);
+        ctx.restore();
+      }
     }
 
     // Moving stage elements (gates & drifting barriers)
