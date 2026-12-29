@@ -42,6 +42,9 @@ export class StormNavigationGame {
     this.score = 0;
     this.distance = 0;
     this.hull = 100;
+    this.level = 1;
+    this.elapsedTime = 0;
+    this.shelterTimer = 0;
     this.windAngle = Math.PI * 0.25;
     this.windSpeed = 14;
     this.stormTime = 0;
@@ -140,11 +143,36 @@ export class StormNavigationGame {
     this.startMenuBackground();
   }
 
+  getWeatherLabel() {
+    if (this.windSpeed >= 26) return "Tempest";
+    if (this.windSpeed >= 18) return "Raging Gale";
+    return "Squall";
+  }
+
+  getShelterStatus() {
+    if (this.shelterTimer > 0) return "Sheltered";
+    const nearBeacon = this.beacons.some(
+      (b) => Math.hypot(this.ship.x - b.x, this.ship.y - b.y) < 110
+    );
+    return nearBeacon ? "Beacon Near" : "Exposed";
+  }
+
+  emitHudUpdate() {
+    this.ui.onHudUpdate({
+      level: this.level,
+      score: Math.floor(this.score),
+      elapsedTime: this.elapsedTime,
+      weather: this.getWeatherLabel(),
+      shelter: this.getShelterStatus(),
+      hull: Math.max(0, Math.round(this.hull)),
+    });
+  }
+
   start() {
     this.resetState();
     this.state = "running";
     this.lastTime = performance.now();
-    this.ui.onHudUpdate(this.score, this.distance, this.hull, this.windSpeed);
+    this.emitHudUpdate();
 
     if (this.rafId) {
       cancelAnimationFrame(this.rafId);
@@ -209,6 +237,10 @@ export class StormNavigationGame {
 
   update(dt) {
     this.stormTime += dt;
+    this.elapsedTime += dt;
+    if (this.shelterTimer > 0) {
+      this.shelterTimer = Math.max(0, this.shelterTimer - dt);
+    }
 
     // Dynamic wind shifts
     this.windAngle += Math.sin(this.stormTime * 0.35) * 0.25 * dt;
@@ -234,17 +266,13 @@ export class StormNavigationGame {
     this.updateParticles(dt);
     this.updateRain(dt);
 
-    // Distance & passive score
+    // Distance, level & passive score
     const forwardSpeed = 120 + Math.max(0, -this.ship.vy * 0.4);
     this.distance += (forwardSpeed * dt) / 38;
+    this.level = 1 + Math.floor(this.distance / 25);
     this.score += dt * 10;
 
-    this.ui.onHudUpdate(
-      Math.floor(this.score),
-      this.distance.toFixed(1),
-      Math.max(0, Math.round(this.hull)),
-      Math.round(this.windSpeed)
-    );
+    this.emitHudUpdate();
   }
 
   updateShip(dt) {
@@ -407,6 +435,7 @@ export class StormNavigationGame {
       if (dist < ship.radius + b.radius) {
         this.score += 100;
         this.hull = Math.min(100, this.hull + 10);
+        this.shelterTimer = 3.0;
         this.spawnSplash(b.x, b.y, "#34d399", 12);
         this.beacons.splice(i, 1);
         continue;
@@ -518,15 +547,8 @@ export class StormNavigationGame {
     }
     ctx.globalAlpha = 1;
 
-    // Player ship
-    ctx.save();
-    ctx.translate(this.ship.x, this.ship.y);
-    ctx.rotate(this.ship.angle);
-    if (this.ship.invulnTimer > 0 && Math.floor(this.ship.invulnTimer * 12) % 2 === 0) {
-      ctx.globalAlpha = 0.45;
-    }
-    ctx.drawImage(this.sprites.ship, -32, -32);
-    ctx.restore();
+    // Player ship with movement animations
+    this.renderShip(ctx);
 
     // Rain
     if (this.settings.showRain) {
@@ -546,6 +568,47 @@ export class StormNavigationGame {
       ctx.fillStyle = `rgba(224, 242, 254, ${this.lightningAlpha})`;
       ctx.fillRect(0, 0, this.width, this.height);
     }
+  }
+
+  renderShip(ctx) {
+    const ship = this.ship;
+    const speed = Math.hypot(ship.vx, ship.vy);
+    const bob = Math.sin(this.stormTime * 5) * 1.6;
+    const bank = 1 - Math.min(0.14, Math.abs(ship.angularVel) * 0.04);
+
+    ctx.save();
+    ctx.translate(ship.x, ship.y + bob);
+    ctx.rotate(ship.angle);
+    ctx.scale(bank, 1);
+
+    if (ship.invulnTimer > 0 && Math.floor(ship.invulnTimer * 12) % 2 === 0) {
+      ctx.globalAlpha = 0.45;
+    }
+
+    // Animated stern thruster / wake foam when moving
+    if (this.input.up || this.input.pointerActive || speed > 35) {
+      const jetLen = 10 + Math.sin(this.stormTime * 28) * 4 + Math.min(10, speed * 0.04);
+      ctx.fillStyle = "rgba(125, 211, 252, 0.55)";
+      ctx.beginPath();
+      ctx.moveTo(-5, 18);
+      ctx.lineTo(5, 18);
+      ctx.lineTo(0, 18 + jetLen);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.drawImage(this.sprites.ship, -32, -32);
+
+    // Animated fluttering pennant on the mast
+    const flutter = Math.sin(this.stormTime * 14 + speed * 0.05) * 4;
+    ctx.strokeStyle = "#fbbf24";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 2);
+    ctx.quadraticCurveTo(6, 5 + flutter * 0.5, 11, 8 + flutter);
+    ctx.stroke();
+
+    ctx.restore();
   }
 
   drawWhirlpool(ctx, radius) {

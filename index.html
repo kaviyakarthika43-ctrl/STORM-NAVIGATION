@@ -14,25 +14,33 @@
     <div id="hud" class="hidden">
       <div class="hud-group">
         <div class="hud-item">
+          <span class="hud-label">LEVEL</span>
+          <span id="level-value" class="hud-value">1</span>
+        </div>
+        <div class="hud-item">
           <span class="hud-label">SCORE</span>
           <span id="score-value" class="hud-value">0</span>
         </div>
         <div class="hud-item">
-          <span class="hud-label">DISTANCE</span>
-          <span id="distance-value" class="hud-value">0 nm</span>
+          <span class="hud-label">TIMER</span>
+          <span id="timer-value" class="hud-value">00:00</span>
         </div>
       </div>
 
       <div class="hud-group">
+        <div class="hud-item">
+          <span class="hud-label">WEATHER</span>
+          <span id="weather-value" class="hud-value">Gale</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">SHELTER</span>
+          <span id="shelter-value" class="hud-value">Exposed</span>
+        </div>
         <div class="hud-item hull-bar-wrap">
           <span class="hud-label">HULL</span>
           <div class="bar-track">
             <div id="hull-bar" class="bar-fill"></div>
           </div>
-        </div>
-        <div class="hud-item">
-          <span class="hud-label">WIND</span>
-          <span id="wind-value" class="hud-value">12 kt</span>
         </div>
         <button id="pause-btn" class="btn-hud" aria-label="Pause Game" title="Pause (P / Esc)">&#10074;&#10074;</button>
       </div>

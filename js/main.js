@@ -28,10 +28,12 @@ const settingStorm = document.getElementById("setting-storm");
 const settingRain = document.getElementById("setting-rain");
 const settingLightning = document.getElementById("setting-lightning");
 
+const levelEl = document.getElementById("level-value");
 const scoreEl = document.getElementById("score-value");
-const distanceEl = document.getElementById("distance-value");
+const timerEl = document.getElementById("timer-value");
+const weatherEl = document.getElementById("weather-value");
+const shelterEl = document.getElementById("shelter-value");
 const hullBarEl = document.getElementById("hull-bar");
-const windEl = document.getElementById("wind-value");
 const finalScoreEl = document.getElementById("final-score");
 const finalDistanceEl = document.getElementById("final-distance");
 
@@ -44,6 +46,12 @@ function showOnlyScreen(screen) {
   if (screen) {
     screen.classList.remove("hidden");
   }
+}
+
+function formatTimer(seconds) {
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
 function applySettings() {
@@ -60,10 +68,18 @@ async function init() {
   const sprites = await assets.loadAll();
 
   game = new StormNavigationGame(canvas, sprites, {
-    onHudUpdate(score, distance, hull, wind) {
+    onHudUpdate({ level, score, elapsedTime, weather, shelter, hull }) {
+      levelEl.textContent = level;
       scoreEl.textContent = score;
-      distanceEl.textContent = `${distance} nm`;
-      windEl.textContent = `${wind} kt`;
+      timerEl.textContent = formatTimer(elapsedTime);
+      weatherEl.textContent = weather;
+      shelterEl.textContent = shelter;
+      shelterEl.style.color =
+        shelter === "Sheltered"
+          ? "#34d399"
+          : shelter === "Beacon Near"
+            ? "#fbbf24"
+            : "#e6f1ff";
       hullBarEl.style.width = `${hull}%`;
       hullBarEl.style.background =
         hull > 50
