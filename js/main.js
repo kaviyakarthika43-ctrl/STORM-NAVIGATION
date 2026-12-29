@@ -85,7 +85,9 @@ async function init() {
   playBtn.addEventListener("click", startGame);
   restartBtn.addEventListener("click", startGame);
 
-  tutorialBtn.addEventListener("click", () => showOnlyScreen(tutorialScreen));
+  tutorialBtn.addEventListener("click", () => {
+    window.location.href = "tutorial.html";
+  });
   tutorialBackBtn.addEventListener("click", () => showOnlyScreen(startScreen));
 
   settingsBtn.addEventListener("click", () => showOnlyScreen(settingsScreen));
@@ -112,6 +114,11 @@ async function init() {
 
   window.addEventListener("resize", () => game.handleResize());
   setupControls();
+
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("autostart") === "1") {
+    startGame();
+  }
 }
 
 function startGame() {
