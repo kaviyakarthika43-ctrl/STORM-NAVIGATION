@@ -46,8 +46,11 @@ export class StormNavigationGame {
     this.elapsedTime = 0;
     this.shelterTimer = 0;
     this.levelBannerTimer = 4.5;
+    this.weatherState = "calm"; // calm | rain | wind
+    this.weatherTimer = 10;
+    this.weatherWarning = null; // { nextState, timer }
     this.windAngle = Math.PI * 0.25;
-    this.windSpeed = 14;
+    this.windSpeed = 7;
     this.stormTime = 0;
     this.lightningAlpha = 0;
     this.nextLightning = 4;
@@ -154,9 +157,32 @@ export class StormNavigationGame {
   }
 
   getWeatherLabel() {
-    if (this.windSpeed >= 26) return "Tempest";
-    if (this.windSpeed >= 18) return "Raging Gale";
-    return "Squall";
+    if (this.weatherState === "wind") return "Strong Wind";
+    if (this.weatherState === "rain") return "Rain";
+    return "Calm";
+  }
+
+  advanceWeather(dt) {
+    if (this.weatherWarning) {
+      this.weatherWarning.timer -= dt;
+      if (this.weatherWarning.timer <= 0) {
+        this.weatherState = this.weatherWarning.nextState;
+        this.weatherWarning = null;
+        this.weatherTimer = 11 + Math.random() * 5;
+        if (this.weatherState === "wind") {
+          this.windAngle = (Math.random() < 0.5 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.6;
+        }
+      }
+      return;
+    }
+
+    this.weatherTimer -= dt;
+    if (this.weatherTimer <= 0) {
+      const states = ["calm", "rain", "wind"];
+      const others = states.filter((s) => s !== this.weatherState);
+      const nextState = others[Math.floor(Math.random() * others.length)];
+      this.weatherWarning = { nextState, timer: 3.0 };
+    }
   }
 
   getShelterStatus() {
@@ -255,13 +281,16 @@ export class StormNavigationGame {
       this.shelterTimer = Math.max(0, this.shelterTimer - dt);
     }
 
-    // Dynamic wind shifts
-    this.windAngle += Math.sin(this.stormTime * 0.35) * 0.25 * dt;
-    this.windSpeed = 14 + Math.sin(this.stormTime * 0.2) * 6 + Math.min(18, this.distance * 0.12);
+    // Dynamic weather state machine & wind shifts
+    this.advanceWeather(dt);
+    const targetWind =
+      this.weatherState === "wind" ? 28 : this.weatherState === "rain" ? 14 : 6;
+    this.windSpeed += (targetWind - this.windSpeed) * Math.min(1, dt * 1.5);
+    this.windAngle += Math.sin(this.stormTime * 0.35) * 0.15 * dt;
 
-    // Lightning flashes
-    if (this.settings.showLightning) {
-      this.nextLightning -= dt;
+    // Lightning flashes (only in rain or strong wind)
+    if (this.settings.showLightning && this.weatherState !== "calm") {
+      this.nextLightning -= dt * (this.weatherState === "wind" ? 1.5 : 0.8);
       if (this.nextLightning <= 0) {
         this.lightningAlpha = 0.65;
         this.nextLightning = 4 + Math.random() * 7;
@@ -575,12 +604,15 @@ export class StormNavigationGame {
     // Player ship with movement animations
     this.renderShip(ctx);
 
-    // Rain
-    if (this.settings.showRain) {
-      ctx.strokeStyle = "rgba(186, 230, 253, 0.28)";
+    // Rain (active in rain & strong wind states)
+    if (this.settings.showRain && this.weatherState !== "calm") {
+      ctx.strokeStyle =
+        this.weatherState === "wind"
+          ? "rgba(186, 230, 253, 0.38)"
+          : "rgba(186, 230, 253, 0.24)";
       ctx.lineWidth = 1.2;
       ctx.beginPath();
-      const wx = Math.cos(this.windAngle) * 6;
+      const wx = Math.cos(this.windAngle) * (this.weatherState === "wind" ? 12 : 5);
       for (const r of this.rain) {
         ctx.moveTo(r.x, r.y);
         ctx.lineTo(r.x + wx, r.y + r.len);
@@ -613,6 +645,61 @@ export class StormNavigationGame {
       ctx.fillStyle = "#e6f1ff";
       ctx.font = "12px Segoe UI, sans-serif";
       ctx.fillText("Steer to the glowing SHELTER beacon and avoid reefs.", this.width / 2, by + 41);
+      ctx.restore();
+    }
+
+    // Pre-change weather warning banner
+    if (this.state === "running" && this.weatherWarning) {
+      const nextLabel =
+        this.weatherWarning.nextState === "wind"
+          ? "STRONG WIND"
+          : this.weatherWarning.nextState === "rain"
+            ? "HEAVY RAIN"
+            : "CALM SEAS";
+      const pulse = 0.65 + Math.sin(this.stormTime * 10) * 0.35;
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      const bw = Math.min(360, this.width - 32);
+      const bx = (this.width - bw) / 2;
+      const by = 76;
+      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+      ctx.fillRect(bx, by, bw, 36);
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(bx, by, bw, 36);
+      ctx.fillStyle = "#fbbf24";
+      ctx.font = "bold 12px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(
+        `WEATHER SHIFT: ${nextLabel} IN ${this.weatherWarning.timer.toFixed(1)}s`,
+        this.width / 2,
+        by + 22
+      );
+      ctx.restore();
+    }
+
+    // Wind direction indicator (bottom-left)
+    if (this.state === "running") {
+      ctx.save();
+      ctx.translate(36, this.height - 36);
+      ctx.fillStyle = "rgba(8, 20, 38, 0.72)";
+      ctx.beginPath();
+      ctx.arc(0, 0, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(110, 185, 255, 0.35)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.rotate(this.windAngle);
+      ctx.strokeStyle = this.weatherState === "wind" ? "#fbbf24" : "#38bdf8";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-10, 0);
+      ctx.lineTo(10, 0);
+      ctx.lineTo(4, -5);
+      ctx.moveTo(10, 0);
+      ctx.lineTo(4, 5);
+      ctx.stroke();
       ctx.restore();
     }
   }
