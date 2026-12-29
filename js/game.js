@@ -118,13 +118,17 @@ export class StormNavigationGame {
 
   handleResize() {
     const rect = this.canvas.parentElement.getBoundingClientRect();
-    this.width = Math.max(320, rect.width);
-    this.height = Math.max(320, rect.height);
+    this.width = Math.max(1, rect.width);
+    this.height = Math.max(1, rect.height);
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     this.canvas.width = Math.floor(this.width * this.dpr);
     this.canvas.height = Math.floor(this.height * this.dpr);
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+
+    if (!this.rain || this.rain.length === 0) {
+      this.rain = this.createRain(110);
+    }
 
     if (this.state === "idle") {
       this.ship.x = this.width * 0.5;
@@ -488,8 +492,14 @@ export class StormNavigationGame {
 
     // Dynamic weather state machine & wind shifts
     this.advanceWeather(dt);
+    const intensityMult =
+      this.settings.stormIntensity === "extreme"
+        ? 1.35
+        : this.settings.stormIntensity === "low"
+          ? 0.65
+          : 1;
     const targetWind =
-      this.weatherState === "wind" ? 32 : this.weatherState === "rain" ? 16 : 6;
+      (this.weatherState === "wind" ? 32 : this.weatherState === "rain" ? 16 : 6) * intensityMult;
     this.windSpeed += (targetWind - this.windSpeed) * Math.min(1, dt * 1.5);
     this.windAngle += Math.sin(this.stormTime * 0.35) * 0.15 * dt;
 
@@ -553,6 +563,7 @@ export class StormNavigationGame {
       if (this.shelterCountdown <= 0) {
         this.hull = 0;
         this.state = "gameover";
+        this.stop();
         this.ui.onGameOver(Math.floor(this.score), this.distance.toFixed(1));
         return;
       }
@@ -565,7 +576,6 @@ export class StormNavigationGame {
     // Distance, level & passive score
     const forwardSpeed = 120 + Math.max(0, -this.ship.vy * 0.4);
     this.distance += (forwardSpeed * dt) / 38;
-    this.level = 1 + Math.floor(this.distance / 25);
     this.score += dt * 10;
 
     this.emitHudUpdate();
@@ -719,8 +729,8 @@ export class StormNavigationGame {
       // Whirlpool pull
       if (h.type === "whirlpool" && dist < 130 && dist > 1) {
         const pull = (1 - dist / 130) * 190 * dt;
-        ship.vx -= (dx / dist) * pull;
-        ship.vy -= (dy / dist) * pull;
+        ship.vx += (dx / dist) * pull;
+        ship.vy += (dy / dist) * pull;
       }
 
       if (dist < ship.radius + h.radius && ship.invulnTimer <= 0 && !this.inShelterZone) {
@@ -731,6 +741,7 @@ export class StormNavigationGame {
         if (this.hull <= 0) {
           this.hull = 0;
           this.state = "gameover";
+          this.stop();
           this.ui.onGameOver(Math.floor(this.score), this.distance.toFixed(1));
           return;
         }
@@ -777,6 +788,7 @@ export class StormNavigationGame {
           if (this.hull <= 0) {
             this.hull = 0;
             this.state = "gameover";
+            this.stop();
             this.ui.onGameOver(Math.floor(this.score), this.distance.toFixed(1));
             return;
           }

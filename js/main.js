@@ -40,7 +40,23 @@ const STORAGE_KEY = "g0639_storm_navigation_save";
 function loadSaveData() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        return {
+          unlockedLevel: Number.isInteger(parsed.unlockedLevel)
+            ? Math.max(1, Math.min(4, parsed.unlockedLevel))
+            : 1,
+          completedLevels: Array.isArray(parsed.completedLevels)
+            ? parsed.completedLevels.filter((level) => Number.isInteger(level))
+            : [],
+          bestScore: Number.isFinite(parsed.bestScore) ? Math.max(0, parsed.bestScore) : 0,
+          settings: parsed.settings && typeof parsed.settings === "object"
+            ? parsed.settings
+            : {},
+        };
+      }
+    }
   } catch (_) {
     // Ignore storage parse errors
   }
@@ -87,9 +103,16 @@ const sound = new SoundManager();
 function showOnlyScreen(screen) {
   [startScreen, tutorialScreen, settingsScreen, exitScreen, pauseScreen, levelCompleteScreen, gameoverScreen].forEach((el) => {
     el.classList.add("hidden");
+    el.setAttribute("aria-hidden", "true");
   });
   if (screen) {
     screen.classList.remove("hidden");
+    screen.setAttribute("aria-hidden", "false");
+    canvas.setAttribute("aria-hidden", "true");
+    const focusTarget = screen.querySelector("button, a[href], input, select");
+    if (focusTarget) requestAnimationFrame(() => focusTarget.focus());
+  } else {
+    canvas.setAttribute("aria-hidden", "false");
   }
 }
 
@@ -332,6 +355,7 @@ function setupControls() {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && game) {
       game.clearInputs();
+      if (game.state === "running") pauseGame();
     }
   });
 

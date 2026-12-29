@@ -8,12 +8,19 @@
 </head>
 <body>
   <div id="game-container">
-    <canvas id="game-canvas" aria-label="G0639 Storm Navigation Game Canvas"></canvas>
+    <canvas id="game-canvas" role="application" tabindex="0"
+      aria-label="G0639 Storm Navigation game area"
+      aria-describedby="game-instructions"></canvas>
+    <p id="game-instructions" class="sr-only">
+      Use W or Up to accelerate, S or Down to reverse, A or Left and D or Right to steer.
+      On touch screens, drag toward the direction you want to sail.
+      Reach the marked shelter while avoiding reefs and whirlpools.
+    </p>
 
     <!-- HUD -->
     <div id="hud" class="hidden">
       <div class="hud-group">
-        <div class="hud-item">
+        <div class="hud-item" aria-live="polite">
           <span class="hud-label">LEVEL</span>
           <span id="level-value" class="hud-value">1</span>
         </div>
@@ -47,11 +54,11 @@
     </div>
 
     <!-- Main Menu Overlay -->
-    <div id="start-screen" class="overlay">
+    <div id="start-screen" class="overlay" role="dialog" aria-modal="true" aria-labelledby="menu-title">
       <div class="panel menu-panel">
         <div class="compass-emblem" aria-hidden="true">&#9737;</div>
         <div class="badge">EXPEDITION G0639</div>
-        <h1>STORM NAVIGATION</h1>
+        <h1 id="menu-title">STORM NAVIGATION</h1>
         <p class="subtitle">Chart a course through the tempest. Outmaneuver jagged reefs, resist the pull of whirlpools, and recover lost beacons.</p>
 
         <nav class="menu-actions" aria-label="Main Menu">
