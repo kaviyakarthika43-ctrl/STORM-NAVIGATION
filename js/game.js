@@ -45,6 +45,7 @@ export class StormNavigationGame {
     this.level = 1;
     this.elapsedTime = 0;
     this.shelterTimer = 0;
+    this.shelterCountdown = 35;
     this.levelBannerTimer = 4.5;
     this.weatherState = "calm"; // calm | rain | wind
     this.weatherTimer = 10;
@@ -312,6 +313,7 @@ export class StormNavigationGame {
     this.blockedLanes = [];
     this.inShelterZone = false;
     this.shelterTimer = 0;
+    this.shelterCountdown = 45;
     this.levelBannerTimer = 4.5;
     if (this.level === 2) {
       this.shelterZones = [
@@ -454,6 +456,15 @@ export class StormNavigationGame {
     if (this.level === 1 && this.inShelterZone) {
       this.completeLevel();
       return;
+    }
+    if (!this.inShelterZone) {
+      this.shelterCountdown = Math.max(0, this.shelterCountdown - dt);
+      if (this.shelterCountdown <= 0) {
+        this.hull = 0;
+        this.state = "gameover";
+        this.ui.onGameOver(Math.floor(this.score), this.distance.toFixed(1));
+        return;
+      }
     }
     this.updateSpawners(dt);
     this.updateEntities(dt);
@@ -1007,6 +1018,44 @@ export class StormNavigationGame {
         this.width / 2,
         by + 22
       );
+      ctx.restore();
+    }
+
+    // Shelter countdown objective feedback (bottom-right)
+    if (this.state === "running") {
+      ctx.save();
+      const urgent = this.shelterCountdown <= 8 && !this.inShelterZone;
+      const warn = this.shelterCountdown <= 15 && !this.inShelterZone;
+      const boxW = 210;
+      const boxH = 34;
+      const bx = this.width - boxW - 16;
+      const by = this.height - boxH - 16;
+
+      ctx.fillStyle = "rgba(8, 20, 38, 0.82)";
+      ctx.fillRect(bx, by, boxW, boxH);
+      ctx.strokeStyle = this.inShelterZone
+        ? "#34d399"
+        : urgent
+          ? "#f43f5e"
+          : warn
+            ? "#fbbf24"
+            : "rgba(110, 185, 255, 0.35)";
+      ctx.lineWidth = urgent ? 2 : 1.5;
+      ctx.strokeRect(bx, by, boxW, boxH);
+
+      ctx.fillStyle = this.inShelterZone
+        ? "#34d399"
+        : urgent
+          ? "#fb7185"
+          : warn
+            ? "#fbbf24"
+            : "#e6f1ff";
+      ctx.font = "bold 12px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      const label = this.inShelterZone
+        ? "SHELTERED — SAFE"
+        : `REACH SHELTER: ${this.shelterCountdown.toFixed(1)}s`;
+      ctx.fillText(label, bx + boxW / 2, by + 21);
       ctx.restore();
     }
 
